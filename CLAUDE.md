@@ -38,7 +38,9 @@
 - 사용자 노출 시각은 KST(전역 §5). 워치 RTC·로그 저장은 UTC epoch, 표시할 때 변환.
 - 펌웨어 라이브러리 버전은 `platformio.ini` 에 고정(학생 Mac ↔ 이 PC 동일 결과).
 - 앱은 외부 프레임워크 없이 시작. 라이브러리(차트 등)를 추가하면 사전 고지(전역 §5).
-- 파비콘·탭 제목(전역 §22): Lucide 아이콘 하나를 실제 패키지/사이트에서 확인해 고르고 여기에 이름을 적는다 — **미정**.
+- 파비콘·탭 제목(전역 §22): Lucide **`wind`**(lucide 1.52.0 패키지에서 경로 확인) · `app/index.html` 에 base64 data URI 로 인라인(Pages 하위 경로 배포) · 탭 제목 «홈/기기/라이프 — Synapse».
+- BLE 상수(UUID·opcode·패킷 형식)의 원본은 `docs/ble-protocol.md`. 바꾸면 `app/config.js`·`firmware/include/config.h` 를 함께 고친다.
+- 앱 스타일은 프로젝트 DESIGN.md 가 생기기 전까지 전역 DESIGN.md 밝은 토큰을 `app/style.css` `:root` 에 임시로 둔다(컴포넌트는 변수만 사용).
 - 목록 화면(라이프 전체 로그)은 전역 §14 기본 기능(검색·위험도 필터·정렬·15줄 페이지)을 따른다.
 
 ## Constraints

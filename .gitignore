@@ -2,3 +2,5 @@ firmware/.pio/
 firmware/.vscode/
 .DS_Store
 *.bak
+handoff.md
+handoff-codex.md

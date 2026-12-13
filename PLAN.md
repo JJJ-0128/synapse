@@ -55,6 +55,7 @@ Android 폰 + 워치 실기기로 다음 시연이 끊김 없이 된다:
 |---|---|---|
 | 2026-12-14 07:20 | 기획 | grill 세션으로 요구 확정 → CLAUDE.md·PLAN.md 작성 |
 | 2026-12-14 | 0. 뼈대 | D0 결정(`workspace\synapse`, SK-Jeong-0513 공개). `firmware/` PlatformIO(pioarduino 55.03.311 = Arduino 3.3.11, GFX 1.6.9, Bosch BME690 API v1.1.0 동봉) · `bringup` env: I2C 스캔 + BME690 CSV 출력 + 화면 표시. **이 PC 빌드 성공(exit 0)** · 실기기 미검증 |
+| 2026-12-14 | 0. 뼈대 | `docs/ble-protocol.md` v1(서비스 1 + 특성 6 + 표준 배터리, notify ≤20 B, `(store_id, seq)` 동기화). `app/` 골격(index·config·ble·db·app·style·manifest, 하단 탭 3개, 파비콘 Lucide `wind`). **모의 GATT 로 동기화 시험(Chrome, 127.0.0.1):** 빈틈 1건 → 재요청 2회로 3/3 수신 · 50건 빈틈 없음 → 1회 · 재연결 중복 0 · OPEN→확정 덮어쓰기 · 용량 초과 5건 알림 · store_id 교체 분리 — 모두 통과. 시험 중 «끝 표시가 DB 저장보다 먼저 처리되는 경합» 발견 → 수신 직렬화로 수정. 실기기·펌웨어 BLE 는 미구현 |
 
 ## 평가 기록
 
