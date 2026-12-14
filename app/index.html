@@ -7,59 +7,99 @@
   <!-- Lucide "wind" on primary background (global CLAUDE.md §22), base64 because Pages serves under /synapse/ -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNSIgZmlsbD0iIzI0NTRENiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNCkgc2NhbGUoMC42NjY3KSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEyLjggMTkuNkEyIDIgMCAxIDAgMTQgMTZIMiIvPjxwYXRoIGQ9Ik0xNy41IDhhMi41IDIuNSAwIDEgMSAyIDRIMiIvPjxwYXRoIGQ9Ik05LjggNC40QTIgMiAwIDEgMSAxMSA4SDIiLz48L2c+PC9zdmc+Cg==">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#2454D6">
+  <meta name="theme-color" content="#72C1C3">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
-<body>
-  <header>
-    <h1>Synapse</h1>
-    <span id="conn-status">연결 안 됨</span>
-    <button id="btn-connect" type="button">워치 연결</button>
-  </header>
-
-  <main>
+<body data-tab="home">
+  <div id="mock-banner" class="mock-banner" hidden>미리보기 데이터입니다 — 실제 워치 값이 아닙니다</div>
+  <main id="main">
     <section id="tab-home" data-title="홈">
-      <div class="panel">
-        <div class="label">현재 상태</div>
-        <div><span id="live-state" class="badge state-0">—</span></div>
-        <div class="label" style="margin-top: var(--s-sm)">가스 저항 하락률</div>
-        <div class="big" id="live-drop">—</div>
+      <header class="top">
+        <h1 class="logo">Synapse</h1>
+        <span class="conn js-conn">연결 안 됨</span>
+        <button type="button" class="btn-chip js-connect">워치 연결</button>
+      </header>
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="ring-track" cx="100" cy="100" r="88"/>
+          <circle id="ring-arc" class="ring-arc" cx="100" cy="100" r="88"/>
+        </svg>
+        <div class="ring-center"><div id="ring-value" class="ring-value">—</div><div class="ring-label">워치 배터리</div></div>
       </div>
-      <div class="panel grid">
-        <div><div class="label">가스 저항</div><div id="live-gas">—</div></div>
-        <div><div class="label">기준선</div><div id="live-base">—</div></div>
-        <div><div class="label">온도</div><div id="live-temp">—</div></div>
-        <div><div class="label">습도</div><div id="live-hum">—</div></div>
+      <div class="summary">
+        <div><div class="label">오늘 감지된 냄새</div><div id="today-count" class="value">0건</div></div>
+        <div class="divider-v"></div>
+        <div><div class="label">센서 상태</div><div id="sensor-state" class="value">연결 안 됨</div><div id="sensor-sub" class="muted small"></div></div>
       </div>
-      <div class="panel">
-        <div class="label">최근 감지</div>
-        <ul id="recent-events"></ul>
-      </div>
+      <button type="button" id="open-recent" class="section-title">최근 로그 <span data-icon="chevron-right"></span></button>
+      <div id="recent-cards" class="hscroll"></div>
       <div id="notes"></div>
     </section>
 
     <section id="tab-device" data-title="기기" hidden>
-      <div class="panel grid">
-        <div><div class="label">배터리</div><div id="battery">—</div></div>
-        <div><div class="label">이벤트 저장소</div><div id="store-info">—</div></div>
+      <header class="top"><span class="logo logo-accent">Synapse</span></header>
+      <div class="device-name">
+        <h2 id="watch-name">사용자의 시계</h2>
+        <button type="button" id="btn-rename" class="icon-btn" aria-label="시계 이름 바꾸기" title="이름 바꾸기"><span data-icon="pencil"></span></button>
       </div>
-      <div class="panel">
-        <button id="btn-find" type="button" disabled>나의 찾기 (워치 소리 울리기)</button>
+      <div id="device-model" class="muted small">연결 안 됨</div>
+      <div class="watch-art"><span data-icon="watch"></span></div>
+      <button type="button" class="btn-accent small dev-connect js-connect">워치 연결</button>
+      <div class="tiles">
+        <div class="tile" role="group" aria-label="배터리 상태"><span>배터리 상태</span><span id="battery" class="tile-value">—</span></div>
+        <button type="button" id="btn-find" class="tile"><span id="find-label">나의 찾기</span><span data-icon="map-pin"></span></button>
+        <button type="button" id="btn-smells" class="tile"><span>냄새 목록</span><span data-icon="list"></span></button>
+        <button type="button" id="btn-settings" class="tile"><span>세팅</span><span data-icon="settings"></span></button>
       </div>
-      <!-- 냄새 목록 · 세팅(임계값·알림 강도) — 4단계 -->
     </section>
 
     <section id="tab-life" data-title="라이프" hidden>
-      <!-- 전체 로그(검색·위험도 필터·정렬·15줄 페이지) · 라벨 수집 · CSV — 5단계 -->
-      <div class="panel label">전체 로그는 5단계에서 만듭니다.</div>
+      <header class="top"><span class="logo logo-accent">Synapse</span></header>
+      <h2 class="life-title">전체 로그</h2>
+      <div id="life-sticky" class="life-sticky">
+        <div class="form-row">
+          <label class="fr-field grow"><span class="label">검색</span><input id="f-q" type="search" placeholder="라벨·위치·위험도" autocomplete="off"></label>
+          <label class="fr-field"><span class="label">위험도</span><select id="f-level"><option value="">전체</option><option value="2">주의</option><option value="3">위험</option></select></label>
+          <label class="fr-field"><span class="label">구분</span><select id="f-kind"><option value="">전체</option><option value="real">실제</option><option value="demo">시연</option></select></label>
+        </div>
+        <div class="life-meta">
+          <span id="life-count"></span>
+          <a href="#" id="f-reset" hidden>필터 초기화</a>
+          <a href="#" id="f-default-sort" hidden>기본 정렬로 되돌리기</a>
+          <span id="life-msg" aria-live="polite"></span>
+          <button type="button" id="btn-csv" class="btn-accent small csv">CSV 내보내기</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr>
+          <th data-sort="time"><button type="button">시각<span class="sort-ind"></span></button></th>
+          <th data-sort="level"><button type="button">위험도<span class="sort-ind"></span></button></th>
+          <th data-sort="drop" class="num"><button type="button">하락률<span class="sort-ind"></span></button></th>
+          <th data-sort="label"><button type="button">라벨<span class="sort-ind"></span></button></th>
+        </tr></thead>
+        <tbody id="life-rows"></tbody>
+      </table>
+      <div id="pager" class="pager">
+        <button type="button" id="pg-prev" class="btn-accent small">이전</button>
+        <span id="pg-info"></span>
+        <button type="button" id="pg-next" class="btn-accent small">다음</button>
+      </div>
     </section>
   </main>
 
   <nav>
-    <a href="?tab=home" data-tab="home">홈</a>
-    <a href="?tab=device" data-tab="device">기기</a>
-    <a href="?tab=life" data-tab="life">라이프</a>
+    <a href="?tab=home" data-tab="home"><span data-icon="house"></span>홈</a>
+    <a href="?tab=device" data-tab="device"><span data-icon="watch"></span>기기</a>
+    <a href="?tab=life" data-tab="life"><span data-icon="notebook-text"></span>라이프</a>
   </nav>
+
+  <div id="sheet" class="sheet-scrim" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <button type="button" id="sheet-close" class="sheet-close" aria-label="닫기"><span data-icon="x"></span></button>
+      <div id="sheet-body" class="sheet-body"></div>
+      <button type="button" id="sheet-action" class="btn-accent sheet-action">확인했어요</button>
+    </div>
+  </div>
 </body>
 </html>

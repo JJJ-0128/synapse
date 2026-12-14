@@ -22,6 +22,29 @@ export const OP = { SET_TIME: 0x01, SYNC_FROM: 0x02, FIND_ME: 0x03, DEMO: 0x04, 
 
 // state codes (LIVE.state, EVENT.level)
 export const STATE_LABEL = ['예열', '일상', '주의', '위험', '보류', '센서 오류'];
+// Home "센서 상태" text per LIVE.state
+export const SENSOR_TEXT = ['예열 중', '정상 작동 중', '주의 감지 중', '위험 감지 중', '판정 보류(습도 급변)', '센서 오류'];
+
+// Demo scenes (docs/ble-protocol.md §3.4). Only the scenes the watch firmware can show are listed;
+// add 4 LPG / 5 염소 when the watch gets those cards.
+export const DEMO_SCENES = {
+  1: { name: '사과냄새', icon: 'apple', level: 2 },
+  2: { name: '아기 기저귀 냄새', icon: 'baby', level: 2 },
+  3: { name: '비 냄새', icon: 'cloud-rain', level: 2 },
+};
+
+// Detail popup "대처 방법". Stage 1 does not know the gas, so the advice depends only on the level.
+export const GUIDE = {
+  2: [
+    '주변에 냄새가 날 만한 것(음식·세제·향수 등)이 있는지 확인하세요.',
+    '원인을 모르겠으면 창문을 열어 환기하세요.',
+  ],
+  3: [
+    '창문과 출입문을 열어 바로 환기하세요.',
+    '가스레인지·난방기 등 불을 쓰는 기구가 켜져 있는지 확인하세요.',
+    '어지럽거나 숨쉬기 불편하면 그 공간에서 바로 벗어나세요.',
+  ],
+};
 
 // Sync: wait this long for the end marker, retry this many times (docs/ble-protocol.md §3.2)
 export const SYNC_TIMEOUT_MS = 5000;
