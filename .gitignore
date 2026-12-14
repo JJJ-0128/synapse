@@ -1,5 +1,6 @@
 firmware/.pio/
 firmware/.vscode/
+firmware/tools/.cache/
 .DS_Store
 *.bak
 handoff.md
