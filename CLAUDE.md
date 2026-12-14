@@ -55,4 +55,5 @@
    - Git Bash 에서 돌리면 ESP 툴체인 설치기가 `MSys/Mingw is not supported` 로 거부한다. PowerShell 에서 `pio.exe` 를 직접 부르면 `No such command "<pio.exe 경로>"` 가 난다 → `python -m platformio` 로.
    - PlatformIO CLI 는 `~\.pio-cli` venv 에 둔다. `~\.platformio\penv` 는 pioarduino 가 직접 관리하므로 거기서 pio 를 돌리면 `WinError 5` 로 깨진다.
    - 코어 경로 `C:\pio` 는 Windows 260자 경로 제한 회피용(LongPaths 꺼져 있음). 학생 Mac 은 기본값 그대로.
+   - **빌드 폴더도 짧게:** NimBLE 추가 후 `.pio\build` 안 경로가 길어져 `cc1.exe: CreateProcess: No such file or directory` 로 실패(2026-12-14). → `$env:PLATFORMIO_BUILD_DIR="C:\pio\b"` 를 함께 준다(업로드도 같은 값). `platformio.ini` 에는 넣지 않는다(학생 Mac 용).
 7. **GFX 라이브러리는 1.6.9 고정.** 1.6.0(Waveshare 표기)은 Arduino 코어 3.3.x 의 SPI API 와 컴파일 오류(Waveshare 번들은 수정판).

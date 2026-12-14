@@ -1,5 +1,6 @@
-// Synapse watch firmware (env:watch). For now GUI only: screens are driven from the serial port
-// so they can be checked on the real panel before detection logic and BLE are written.
+// Synapse watch firmware (env:watch). GUI + BME690 sampling + BLE GATT server (docs/ble-protocol.md).
+// No detection logic yet: LIVE always reports state 0 (warm-up) until thresholds are measured (PLAN.md S2).
+// Serial prints the same CSV as env:bringup (ms,temp_c,hum_pct,press_hpa,gas_ohm,status).
 // Serial commands (115200, one character):
 //   w = warm-up demo (20 s)   i = idle   c = caution card (25%)   d = danger card (55%)
 //   1..3 = demo cards          a = ack (same as the card button)
@@ -12,6 +13,9 @@
 #include <lvgl.h>
 #include "pin_config.h"
 #include "ui.h"
+#include "config.h"
+#include "sensor.h"
+#include "ble.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
 static Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RESET, 0, LCD_WIDTH, LCD_HEIGHT, LCD_COL_OFFSET, 0, 0, 0);
@@ -27,6 +31,65 @@ static bool touchPressed = false;
 static const uint32_t TOUCH_INT_WINDOW_MS = 100;
 static uint32_t warmDemoStart = 0;
 static bool warmDemo = false;
+static bool sensorOk = false;
+static float lastGasKohm = -1;
+static int battPct = -1;
+
+static const uint8_t AXP2101_ADDR = 0x34;
+static const uint8_t AXP2101_REG_BATT_PCT = 0xA4;  // fuel gauge %, accuracy not checked (docs §5)
+
+static int readBattery() {
+  Wire.beginTransmission(AXP2101_ADDR);
+  Wire.write(AXP2101_REG_BATT_PCT);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(AXP2101_ADDR, (uint8_t)1) != 1) return -1;
+  int v = Wire.read();
+  return v <= 100 ? v : -1;
+}
+
+static void refreshIdle() {
+  char hhmm[6];
+  uint32_t utc;
+  bool haveTime = clock_now_utc(utc);
+  if (haveTime) {
+    uint32_t t = (utc + KST_OFFSET_S) % 86400;
+    snprintf(hhmm, sizeof hhmm, "%02lu:%02lu", (unsigned long)(t / 3600), (unsigned long)(t / 60 % 60));
+  }
+  ui_update_idle(haveTime ? hhmm : nullptr, lastGasKohm, ble_connected(), battPct);
+}
+
+static void onBleDemo(uint8_t scene) {
+  warmDemo = false;
+  if (scene == 0) ui_show_idle();
+  else ui_show_demo(scene - 1);
+}
+
+static void onBleFindMe(bool on) {
+  // No sound yet (ES8311 is the next step) - logged so the round trip can be checked.
+  Serial.printf("# FIND_ME %s (not implemented on the watch yet)\n", on ? "on" : "off");
+}
+
+static void sampleSensor() {
+  static uint32_t next = 0;
+  if (!sensorOk || (int32_t)(millis() - next) < 0) return;
+  next = millis() + SAMPLE_PERIOD_MS;
+  SensorReading r;
+  if (!sensor_read(r)) {
+    Serial.println("# read failed");
+    return;
+  }
+  Serial.printf("%lu,%.2f,%.2f,%.2f,%.0f,0x%02X\n", (unsigned long)millis(), r.tempC, r.humPct, r.pressHpa, r.gasOhm, r.status);
+  lastGasKohm = r.gasOhm / 1000.0f;
+  ble_send_live(r, 0, 0, ST_WARMUP, 0);
+  refreshIdle();
+}
+
+static void updateBattery() {
+  static uint32_t next = 0;
+  if ((int32_t)(millis() - next) < 0) return;
+  next = millis() + BATTERY_PERIOD_MS;
+  battPct = readBattery();
+  if (battPct >= 0) ble_set_battery(battPct);
+}
 
 // CO5300 needs even start coordinates and even widths/heights
 static void roundArea(lv_event_t *e) {
@@ -147,13 +210,18 @@ void setup() {
   }
 
   ui_init();
-  ui_update_idle(nullptr, -1, false, -1);  // no RTC / sensor / PMU / BLE yet
+  sensorOk = sensor_begin();
+  ble_begin({onBleDemo, onBleFindMe});
+  refreshIdle();
   startWarmDemo();
 }
 
 void loop() {
   handleSerial();
   handleBootButton();
+  ble_poll();
+  updateBattery();
+  sampleSensor();
   if (warmDemo) {
     uint32_t el = millis() - warmDemoStart;
     if (el >= WARM_DEMO_MS) {
