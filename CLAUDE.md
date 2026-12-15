@@ -48,7 +48,7 @@
 1. **Web Bluetooth 는 HTTPS + Android Chrome + 화면이 열려 있을 때만** 신뢰한다. iPhone Safari 는 미지원. 백그라운드 알림을 약속하지 않는다.
 2. **BME690 은 학습 없이 가스 종류·ppm 을 모른다.** 1단계 UI·발표에서 측정값처럼 보이는 가스명/ppm 을 쓰지 않는다(심사 리스크).
 3. **I2C:** SDA=GPIO15, SCL=GPIO14 (Waveshare `pin_config.h`, 공유 버스). **실기기 스캔(2026-12-14):** 0x18 ES8311 · 0x34 AXP2101 · 0x51 PCF85063 · 0x6B QMI8658 · **0x76 BME690**(chip_id 0x61, variant 0x2) · 0x40·0x7E 미상. FT3168 터치(0x38 예상)는 응답 없음 — 터치 리셋을 풀지 않은 bringup 상태라 그런지 미확인, 터치 작업 때 확인.
-4. **저장소 위치:** `OneDrive\workspace\synapse`(ASCII 경로, 전역 §10) · GitHub `SK-Jeong-0513/synapse` 공개. `OneDrive\막내과제` 에는 안내 파일만.
+4. **저장소 위치:** `OneDrive\workspace\synapse`(ASCII 경로, 전역 §10) · GitHub `JJJ-0128/synapse` 공개(2026-12-15 SK-Jeong-0513 에서 이전) · 앱 https://jjj-0128.github.io/synapse/ . `OneDrive\막내과제` 에는 안내 파일만.
 5. 전역 §25 도구 함정 적용(파일은 Edit/Write 로, PowerShell 로 한글 파일 재저장 금지, 콘솔 cp949).
 6. **이 PC 의 PlatformIO 빌드(2026-12-14 실측, 4회 실패 끝에 확정):**
    - **PowerShell 도구에서** `$env:PLATFORMIO_CORE_DIR="C:\pio"; & "$env:USERPROFILE\.pio-cli\Scripts\python.exe" -m platformio run -e <env>`.
