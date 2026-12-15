@@ -112,7 +112,7 @@ main > section { max-width: 480px; margin: 0 auto; }
 #notes { color: var(--on-grad); font-size: 0.875rem; margin-top: var(--s-md); }
 #notes p { margin: 0 0 var(--s-xs); }
 
-/* device */
+/* 빠른 설정 page */
 .device-name { display: flex; align-items: center; justify-content: center; gap: var(--s-xs); margin-top: var(--s-lg); }
 .device-name h2 { font: 500 1.75rem/1.3 var(--font); margin: 0; }
 .icon-btn { background: none; border: 0; padding: 6px; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
@@ -274,20 +274,7 @@ fieldset:disabled label { cursor: default; opacity: 0.5; }
 .smell-icon { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; }
 .smell-icon svg { width: 22px; height: 22px; }
 
-/* bottom tabs */
-nav { display: flex; justify-content: center; gap: 76px; background: var(--surface); padding: var(--s-sm) 0 var(--s-lg); padding-bottom: max(var(--s-lg), env(safe-area-inset-bottom)); }
-body[data-tab="home"] nav { background: transparent; }
-body:not([data-page=""]) nav { display: none; }
-nav a {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 44px;
-  text-decoration: none; font: 400 1rem/1.5 var(--font); color: var(--muted);
-}
-nav a svg { width: 22px; height: 22px; }
-nav a[aria-current="page"] { color: var(--text); font-weight: 600; }
-body[data-tab="home"] nav a { color: rgba(255, 255, 255, 0.75); }
-body[data-tab="home"] nav a[aria-current="page"] { color: var(--on-grad); }
-
 @media print {
   .page-actions { position: static; }
-  nav, .sheet-scrim { display: none; }
+  .sheet-scrim { display: none; }
 }

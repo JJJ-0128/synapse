@@ -7,8 +7,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let params = new URLSearchParams(location.search);
 const MOCK = params.has('mock'); // ?mock=1 : preview with made-up data (mock.js), nothing written to IndexedDB
-const TABS = ['home', 'device'];
-const PAGES = ['recent', 'detail', 'smells', 'settings']; // full-screen pages from the Figma design, no bottom tabs
+const TABS = ['home']; // the 기기 tab was removed (user decision 2026-12-15); its contents live on the 빠른 설정 page
+const PAGES = ['recent', 'detail', 'smells', 'settings', 'fast']; // full-screen pages from the Figma design, no bottom tabs
 const PAGE = 15;
 
 const store = MOCK
@@ -24,7 +24,7 @@ let events = []; // newest first
 for (const el of document.querySelectorAll('[data-icon]')) el.outerHTML = icon(el.dataset.icon);
 $('mock-banner').hidden = !MOCK;
 
-// --- URL state (global CLAUDE.md §14 ⑤): ?tab= · ?page=&ev= · ?rp= (recent page) · ?sq=&slv= (smell filter) ---
+// --- URL state (global CLAUDE.md §14 ⑤): ?page=&ev= · ?rp= (recent page) · ?sq=&slv= (smell filter) ---
 // Opening a page pushes a history entry (Android back button = 나가기); everything else replaces it.
 function setParams(changes, push = false) {
   for (const [k, v] of Object.entries(changes)) {
@@ -50,16 +50,13 @@ for (const b of document.querySelectorAll('.js-back')) b.addEventListener('click
 for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => openPage(b.dataset.open));
 
 function route() {
+  if (params.has('tab')) setParams({ tab: '' }); // old ?tab=device links land on home
   const page = PAGES.includes(params.get('page')) ? params.get('page') : '';
   const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'home';
   document.body.dataset.tab = tab;
   document.body.dataset.page = page;
   for (const t of TABS) $(`tab-${t}`).hidden = !!page || t !== tab;
   for (const p of PAGES) $(`page-${p}`).hidden = p !== page;
-  for (const a of document.querySelectorAll('nav a')) {
-    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  }
   document.title = `${(page ? $(`page-${page}`) : $(`tab-${tab}`)).dataset.title} — Synapse`;
   $('main').scrollTop = 0;
   if (page === 'recent') renderRecent();
@@ -67,17 +64,6 @@ function route() {
   else if (page === 'smells') openSmells();
   else if (page === 'settings') openSettings();
 }
-for (const a of document.querySelectorAll('nav a')) {
-  a.addEventListener('click', (e) => {
-    e.preventDefault();
-    setParams({ tab: a.dataset.tab });
-    route();
-  });
-}
-$('q-fast').addEventListener('click', () => { // «빠른 설정» has no screen in the design yet: open the device tab
-  setParams({ tab: 'device' });
-  route();
-});
 
 // --- formatting (times shown in KST, global CLAUDE.md §5) ---
 const kstShort = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -433,7 +419,7 @@ async function stopFind() {
 for (const b of document.querySelectorAll('.js-find')) b.addEventListener('click', startFind);
 $('find-stop').addEventListener('click', stopFind);
 
-// --- demo scenes popup (device tab) ---
+// --- demo scenes popup (빠른 설정 page) ---
 let sheetAction = null;
 function openSheet(bodyHtml, actionText, onAction) {
   $('sheet-body').innerHTML = bodyHtml;
@@ -472,7 +458,7 @@ $('btn-demo').addEventListener('click', () => {
   });
 });
 
-// --- device ---
+// --- 빠른 설정 (no Figma screen: watch name, connect/disconnect, battery, demo) ---
 const WATCH_NAME_KEY = 'synapse.watchName';
 function renderDevice() {
   const connected = MOCK || !!session;
@@ -483,7 +469,7 @@ function renderDevice() {
   $('btn-demo').disabled = !connected;
   for (const el of document.querySelectorAll('.js-conn')) el.textContent = connected ? '핸드폰과 연결되어 있습니다' : '워치와 연결되어 있지 않습니다';
   for (const b of document.querySelectorAll('.js-connect')) b.textContent = session ? '연결 끊기' : '워치 연결';
-  $('tab-home').querySelector('.js-connect').hidden = connected; // disconnect lives on the device tab
+  $('tab-home').querySelector('.js-connect').hidden = MOCK; // shows «연결 끊기» while connected
 }
 $('btn-rename').addEventListener('click', () => {
   const v = prompt('시계 이름', $('watch-name').textContent);

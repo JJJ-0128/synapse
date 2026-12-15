@@ -34,7 +34,7 @@
       <div class="quick">
         <button type="button" data-open="settings"><span data-icon="bell"></span>알림 설정</button>
         <button type="button" data-open="smells"><span data-icon="wind"></span>냄새 목록</button>
-        <button type="button" id="q-fast"><span data-icon="wrench"></span>빠른 설정</button>
+        <button type="button" data-open="fast"><span data-icon="wrench"></span>빠른 설정</button>
         <button type="button" class="js-find"><span data-icon="search"></span>나의 찾기</button>
       </div>
       <h2 class="section-title">최근 로그</h2>
@@ -42,8 +42,11 @@
       <div id="notes"></div>
     </section>
 
-    <section id="tab-device" data-title="기기" hidden>
+    <!-- full-screen pages (no bottom tabs) -->
+    <section id="page-fast" class="page" data-title="빠른 설정" hidden>
       <header class="top"><span class="logo logo-accent">Synapse</span></header>
+      <h2 class="page-title">빠른 설정</h2>
+      <p class="page-sub">워치 연결과 시연 화면을 다룹니다</p>
       <div class="device-name">
         <h2 id="watch-name">사용자의 시계</h2>
         <button type="button" id="btn-rename" class="icon-btn" aria-label="시계 이름 바꾸기" title="이름 바꾸기"><span data-icon="pencil"></span></button>
@@ -53,14 +56,11 @@
       <button type="button" class="btn-accent small dev-connect js-connect">워치 연결</button>
       <div class="tiles">
         <div class="tile" role="group" aria-label="배터리 상태"><span>배터리 상태</span><span id="battery" class="tile-value">—</span></div>
-        <button type="button" class="tile js-find"><span>나의 찾기</span><span data-icon="search"></span></button>
-        <button type="button" class="tile" data-open="smells"><span>냄새 목록</span><span data-icon="wind"></span></button>
-        <button type="button" class="tile" data-open="settings"><span>알림 설정</span><span data-icon="bell"></span></button>
         <button type="button" id="btn-demo" class="tile"><span>시연 띄우기</span><span data-icon="sparkles"></span></button>
       </div>
+      <div class="page-actions"><button type="button" class="btn-big js-back">나가기</button></div>
     </section>
 
-    <!-- full-screen pages (no bottom tabs) -->
     <section id="page-recent" class="page" data-title="최근 로그" hidden>
       <header class="top"><span class="logo logo-accent">Synapse</span></header>
       <h2 class="page-title">최근 로그</h2>
@@ -128,11 +128,6 @@
       </div>
     </section>
   </main>
-
-  <nav>
-    <a href="?tab=home" data-tab="home"><span data-icon="house"></span>홈</a>
-    <a href="?tab=device" data-tab="device"><span data-icon="watch"></span>기기</a>
-  </nav>
 
   <!-- 나의 찾기 (Figma 458:1634) -->
   <div id="find" class="sheet-scrim" hidden>
