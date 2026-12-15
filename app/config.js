@@ -35,8 +35,8 @@ export const DEMO_SCENES = {
 
 // 알림 설정 «알람 임계값»: 5 stops, 0% … 100% = least … most sensitive. Each stop is the caution threshold
 // (gas-resistance drop %) written to the watch; the watch uses 2x for danger.
-// PROVISIONAL (2026-12-15): the middle stop is the firmware default (DEFAULT_THRESHOLD_X10 = 100 → 10%);
-// the other stops are placeholders until the apple / coffee / hand-sanitizer measurements fix them.
+// The middle stop is the firmware default (DEFAULT_THRESHOLD_X10 = 100 → 10%). Replay of docs/measurements
+// (PLAN.md 2026-12-15 12:40): every stop gave 0 alerts on room air / apple / coffee and danger on ethanol.
 export const SENSITIVITY_PCT = [20, 15, 10, 7.5, 5];
 
 // 냄새 목록: the risk level the user gives each smell name (this phone only, localStorage).

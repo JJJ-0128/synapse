@@ -18,3 +18,5 @@ void ui_ack();
 // BOOT button: next demo card on idle / demo card, ack on a real detection card
 void ui_button();
 void ui_set_ack_cb(void (*cb)());
+// true on the warm-up or idle screen (nothing the user opened or must acknowledge)
+bool ui_on_rest_screen();

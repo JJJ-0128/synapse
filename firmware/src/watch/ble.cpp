@@ -33,6 +33,9 @@ uint16_t thresholdX10 = DEFAULT_THRESHOLD_X10;
 uint8_t alertStrength = DEFAULT_ALERT_STRENGTH;
 
 bool timeSynced = false;
+bool warmingUp = true;
+EventRec openEv;
+bool evIsOpen = false;
 uint32_t utcAtSet = 0, msAtSet = 0;
 
 // Work queued by callbacks (NimBLE host task) for ble_poll() (loop task)
@@ -48,7 +51,7 @@ const EventRec &evAt(uint16_t i) { return events[(evHead + EVENT_CAPACITY - evCo
 void updateInfo() {
   uint8_t b[16] = {};
   b[0] = PROTO_VERSION;
-  b[1] = (timeSynced ? 1 : 0) | 2;  // bit1 WARMING_UP: no detection logic yet, so the watch never leaves warm-up
+  b[1] = (timeSynced ? 1 : 0) | (warmingUp ? 2 : 0);
   put(b, 2, storeId);
   put(b, 6, evCount ? evAt(0).seq : (uint32_t)0);
   put(b, 10, evCount ? evAt(evCount - 1).seq : (uint32_t)0);
@@ -250,7 +253,7 @@ void ble_set_battery(uint8_t pct) {
   if (connected) chBatt->notify();
 }
 
-uint32_t ble_add_event(uint8_t level, uint16_t peakDropX10, uint32_t baselineOhm, uint16_t durationS, uint8_t demoScene) {
+static EventRec newEvent(uint8_t level, uint16_t peakDropX10, uint32_t baselineOhm) {
   EventRec e = {};
   e.seq = nextSeq++;
   uint32_t utc;
@@ -263,17 +266,59 @@ uint32_t ble_add_event(uint8_t level, uint16_t peakDropX10, uint32_t baselineOhm
   e.level = level;
   e.peakDropX10 = peakDropX10;
   e.baselineOhm = baselineOhm;
-  e.durationS = durationS;
-  e.demoScene = demoScene;
-  if (demoScene) e.flags |= EV_DEMO;
+  return e;
+}
+
+static void storeEvent(const EventRec &e) {
   events[evHead] = e;
   evHead = (evHead + 1) % EVENT_CAPACITY;
   if (evCount < EVENT_CAPACITY) evCount++;
   updateInfo();
   if (connected) notifyEvent(e, 0);
+}
+
+uint32_t ble_add_event(uint8_t level, uint16_t peakDropX10, uint32_t baselineOhm, uint16_t durationS, uint8_t demoScene) {
+  EventRec e = newEvent(level, peakDropX10, baselineOhm);
+  e.durationS = durationS;
+  e.demoScene = demoScene;
+  if (demoScene) e.flags |= EV_DEMO;
+  storeEvent(e);
   Serial.printf("# event #%lu level %u demo %u\n", (unsigned long)e.seq, level, demoScene);
   return e.seq;
 }
+
+void ble_event_open(uint8_t level, uint16_t peakDropX10, uint32_t baselineOhm) {
+  openEv = newEvent(level, peakDropX10, baselineOhm);
+  evIsOpen = true;
+  if (connected) notifyEvent(openEv, EV_OPEN);
+  Serial.printf("# event #%lu OPEN level %u drop %.1f%%\n", (unsigned long)openEv.seq, level, peakDropX10 / 10.0f);
+}
+
+void ble_event_update(uint8_t level, uint16_t peakDropX10, uint16_t durationS) {
+  if (!evIsOpen) return;
+  openEv.level = level;
+  openEv.peakDropX10 = peakDropX10;
+  openEv.durationS = durationS;
+  if (connected) notifyEvent(openEv, EV_OPEN);
+  Serial.printf("# event #%lu level %u drop %.1f%%\n", (unsigned long)openEv.seq, level, peakDropX10 / 10.0f);
+}
+
+void ble_event_close(uint8_t level, uint16_t peakDropX10, uint16_t durationS) {
+  if (!evIsOpen) return;
+  evIsOpen = false;
+  openEv.level = level;
+  openEv.peakDropX10 = peakDropX10;
+  openEv.durationS = durationS;
+  storeEvent(openEv);
+  Serial.printf("# event #%lu closed level %u peak %.1f%% %us\n", (unsigned long)openEv.seq, level, peakDropX10 / 10.0f, durationS);
+}
+
+void ble_set_warming(bool on) {
+  warmingUp = on;
+  updateInfo();
+}
+
+uint16_t ble_threshold_x10() { return thresholdX10; }
 
 bool clock_now_utc(uint32_t &utc) {
   if (!timeSynced) return false;

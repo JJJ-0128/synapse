@@ -18,6 +18,13 @@ void ble_send_live(const SensorReading &r, uint32_t baselineOhm, int16_t dropX10
 void ble_set_battery(uint8_t pct);
 // Stores a finished event and notifies it. Returns its seq.
 uint32_t ble_add_event(uint8_t level, uint16_t peakDropX10, uint32_t baselineOhm, uint16_t durationS, uint8_t demoScene);
+// Real detection (docs §2.3): open = notify with OPEN (not stored), update = notify again (same seq),
+// close = store with the final values and notify without OPEN.
+void ble_event_open(uint8_t level, uint16_t peakDropX10, uint32_t baselineOhm);
+void ble_event_update(uint8_t level, uint16_t peakDropX10, uint16_t durationS);
+void ble_event_close(uint8_t level, uint16_t peakDropX10, uint16_t durationS);
+void ble_set_warming(bool on);  // INFO flag bit1
+uint16_t ble_threshold_x10();
 
 // Wall clock from SET_TIME (no RTC yet). false until the app has set it once since boot.
 bool clock_now_utc(uint32_t &utc);

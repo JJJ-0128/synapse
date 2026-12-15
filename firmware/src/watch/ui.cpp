@@ -272,3 +272,8 @@ void ui_button() {
 }
 
 void ui_set_ack_cb(void (*cb)()) { ackCb = cb; }
+
+bool ui_on_rest_screen() {
+  lv_obj_t *s = lv_screen_active();
+  return s == scrWarm || s == scrIdle;
+}

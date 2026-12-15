@@ -1,8 +1,8 @@
-// Synapse watch firmware (env:watch). GUI + BME690 sampling + BLE GATT server (docs/ble-protocol.md).
-// No detection logic yet: LIVE always reports state 0 (warm-up) until thresholds are measured (PLAN.md S2).
+// Synapse watch firmware (env:watch). GUI + BME690 sampling + rule-based detection (detect.cpp)
+// + BLE GATT server (docs/ble-protocol.md). No alert sound yet (ES8311 is a later step).
 // Serial prints the same CSV as env:bringup (ms,temp_c,hum_pct,press_hpa,gas_ohm,status).
 // Serial commands (115200, one character):
-//   w = warm-up demo (20 s)   i = idle   c = caution card (25%)   d = danger card (55%)
+//   w = warm-up screen demo (20 s)   i = idle   c = caution card (25%)   d = danger card (55%)
 //   1..3 = demo cards          a = ack (same as the card button)
 // On the watch: swipe left/right on idle = demo cards; BOOT = next demo card on idle/demo, ack on a detection card.
 // The percentages above are fake test values, not measurements.
@@ -16,6 +16,7 @@
 #include "config.h"
 #include "sensor.h"
 #include "ble.h"
+#include "detect.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
 static Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RESET, 0, LCD_WIDTH, LCD_HEIGHT, LCD_COL_OFFSET, 0, 0, 0);
@@ -33,6 +34,7 @@ static uint32_t warmDemoStart = 0;
 static bool warmDemo = false;
 static bool sensorOk = false;
 static float lastGasKohm = -1;
+static DetectOut det = {ST_WARMUP};
 static int battPct = -1;
 
 static const uint8_t AXP2101_ADDR = 0x34;
@@ -68,6 +70,33 @@ static void onBleFindMe(bool on) {
   Serial.printf("# FIND_ME %s (not implemented on the watch yet)\n", on ? "on" : "off");
 }
 
+static ui_level uiLevel(uint8_t st) { return st == ST_DANGER ? UI_DANGER : UI_CAUTION; }
+
+static void handleDetect() {
+  switch (det.change) {
+    case DC_WARM_DONE:
+      ble_set_warming(false);
+      if (ui_on_rest_screen() && !warmDemo) ui_show_idle();
+      Serial.printf("# warm-up done, baseline %lu\n", (unsigned long)det.baselineOhm);
+      break;
+    case DC_OPEN:
+      ble_event_open(det.level, det.peakDropX10, det.baselineOhm);
+      ui_show_detect(uiLevel(det.level), det.peakDropX10 / 10);
+      break;
+    case DC_ESCALATE:
+      ble_event_update(det.level, det.peakDropX10, det.durationS);
+      ui_show_detect(UI_DANGER, det.peakDropX10 / 10);
+      break;
+    case DC_CLOSE:
+      ble_event_close(det.level, det.peakDropX10, det.durationS);
+      break;
+    default:
+      break;
+  }
+  if (det.state == ST_WARMUP && ui_on_rest_screen() && !warmDemo)
+    ui_show_warmup(det.warmPct, (uint16_t)((100 - det.warmPct) * (WARMUP_TYPICAL_MS / 60000) / 100));
+}
+
 static void sampleSensor() {
   static uint32_t next = 0;
   if (!sensorOk || (int32_t)(millis() - next) < 0) return;
@@ -79,7 +108,12 @@ static void sampleSensor() {
   }
   Serial.printf("%lu,%.2f,%.2f,%.2f,%.0f,0x%02X\n", (unsigned long)millis(), r.tempC, r.humPct, r.pressHpa, r.gasOhm, r.status);
   lastGasKohm = r.gasOhm / 1000.0f;
-  ble_send_live(r, 0, 0, ST_WARMUP, 0);
+  if (r.gasValid) {  // first samples after boot can come before the heater is stable (status 0xA0)
+    det = detect_step(r.gasOhm, r.humPct, millis(), ble_threshold_x10());
+    handleDetect();
+    det.change = DC_NONE;
+  }
+  ble_send_live(r, det.baselineOhm, det.dropX10, det.state, det.frozen ? 1 : 0);
   refreshIdle();
 }
 
@@ -212,8 +246,10 @@ void setup() {
   ui_init();
   sensorOk = sensor_begin();
   ble_begin({onBleDemo, onBleFindMe});
+  detect_begin(millis());
   refreshIdle();
-  startWarmDemo();
+  if (sensorOk) ui_show_warmup(0, WARMUP_TYPICAL_MS / 60000);
+  else ui_show_idle();
 }
 
 void loop() {

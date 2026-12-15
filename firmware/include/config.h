@@ -31,11 +31,36 @@ static const uint16_t HEATER_TEMP_C = 300;  // Bosch forced-mode example values 
 static const uint16_t HEATER_DUR_MS = 100;
 
 // ---- User settings (CONFIG characteristic) ----
-// PROVISIONAL: the caution threshold is NOT measured yet. It is only stored and shown in the app;
-// no detection uses it until the substance measurements (PLAN.md S2) set the real default.
+// Caution threshold = drop % not explained by humidity; danger = 2x. Default 10 % from the 2026-12-15 replay
+// of docs/measurements/*.csv (PLAN.md): room air 35 min + the apple/coffee/ethanol session 41 min -> no alert
+// outside ethanol, apple/coffee 6 runs -> 0, ethanol -> danger 3 s after the response began. Every app stop (5-20 %) gave the same apple/coffee/room-air result.
 static const uint16_t DEFAULT_THRESHOLD_X10 = 100;
 static const uint8_t DEFAULT_ALERT_STRENGTH = 2;
 static const uint16_t THRESHOLD_X10_MIN = 10, THRESHOLD_X10_MAX = 900;
+
+// ---- Detection (detect.cpp) ----
+// Warm-up ends when two back-to-back 2.5 min windows of gas resistance differ by < 3 %, but not before 5 min.
+// One cold start (2026-12-14) took ~25 min to flatten; that figure only drives the progress ring.
+// The stability rule was replayed on already-warm data only - a cold start is not verified yet.
+static const uint8_t WARMUP_WINDOW = 50;  // samples per window (50 x 3 s)
+static const uint32_t WARMUP_MIN_MS = 5 * 60000UL;
+static const float WARMUP_STABLE_FRAC = 0.03f;
+static const uint32_t WARMUP_TYPICAL_MS = 25 * 60000UL;
+// Moving baseline (EMA, ~10 min at 3 s) of gas resistance and humidity. The gas baseline is frozen during an
+// event, while the drop is at/over the threshold, and while humidity is >= HUM_FREEZE_PCT off its baseline.
+static const float BASELINE_ALPHA = 0.005f;
+static const float HUM_FREEZE_PCT = 3.0f;
+// Humidity correction: drop explained by humidity = HUM_DROP_PER_PCT x (highest humidity rise in the last
+// HUM_WINDOW samples). Measured 2026-12-15: apple/coffee <= 1.4 % drop per %p, ethanol ~6 %/%p.
+// The window covers gas recovering slower than humidity after an apple was removed (~40 s).
+static const float HUM_DROP_PER_PCT = 2.0f;
+static const uint8_t HUM_WINDOW = 20;
+// Event rules (design values, checked only by the replay): open after 2 samples over the threshold,
+// close after 10 samples (30 s) under half of it, force-close and re-baseline after 15 min
+// (ethanol was still -6.5 % 9 min after removal). No new event while one is open (re-alert suppression).
+static const uint8_t CONFIRM_SAMPLES = 2;
+static const uint8_t CLOSE_SAMPLES = 10;
+static const uint32_t EVENT_MAX_MS = 15 * 60000UL;
 
 static const uint32_t BATTERY_PERIOD_MS = 60000;
 static const int32_t KST_OFFSET_S = 9 * 3600;
