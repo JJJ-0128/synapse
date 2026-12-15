@@ -33,7 +33,16 @@ export const DEMO_SCENES = {
   3: { name: '비 냄새', icon: 'cloud-rain', level: 2 },
 };
 
-// Detail popup "대처 방법". Stage 1 does not know the gas, so the advice depends only on the level.
+// 알림 설정 «알람 임계값»: 5 stops, 0% … 100% = least … most sensitive. Each stop is the caution threshold
+// (gas-resistance drop %) written to the watch; the watch uses 2x for danger.
+// PROVISIONAL (2026-12-15): the middle stop is the firmware default (DEFAULT_THRESHOLD_X10 = 100 → 10%);
+// the other stops are placeholders until the apple / coffee / hand-sanitizer measurements fix them.
+export const SENSITIVITY_PCT = [20, 15, 10, 7.5, 5];
+
+// 냄새 목록: the risk level the user gives each smell name (this phone only, localStorage).
+export const SMELL_LEVELS_KEY = 'synapse.smellLevels';
+
+// Detail page "대처 방법". Stage 1 does not know the gas, so the advice depends only on the level.
 export const GUIDE = {
   2: [
     '주변에 냄새가 날 만한 것(음식·세제·향수 등)이 있는지 확인하세요.',

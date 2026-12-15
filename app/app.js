@@ -1,13 +1,14 @@
-import { STATE_LABEL, SENSOR_TEXT, DEMO_SCENES, GUIDE } from './config.js';
+import { STATE_LABEL, SENSOR_TEXT, DEMO_SCENES, GUIDE, SENSITIVITY_PCT, SMELL_LEVELS_KEY } from './config.js';
 import * as ble from './ble.js';
 import * as db from './db.js';
 import { icon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const params = new URLSearchParams(location.search);
+let params = new URLSearchParams(location.search);
 const MOCK = params.has('mock'); // ?mock=1 : preview with made-up data (mock.js), nothing written to IndexedDB
-const TABS = ['home', 'device', 'life'];
+const TABS = ['home', 'device'];
+const PAGES = ['recent', 'detail', 'smells', 'settings']; // full-screen pages from the Figma design, no bottom tabs
 const PAGE = 15;
 
 const store = MOCK
@@ -23,32 +24,60 @@ let events = []; // newest first
 for (const el of document.querySelectorAll('[data-icon]')) el.outerHTML = icon(el.dataset.icon);
 $('mock-banner').hidden = !MOCK;
 
-// --- URL state (global CLAUDE.md §14 ⑤) ---
-function setParams(changes) {
+// --- URL state (global CLAUDE.md §14 ⑤): ?tab= · ?page=&ev= · ?rp= (recent page) · ?sq=&slv= (smell filter) ---
+// Opening a page pushes a history entry (Android back button = 나가기); everything else replaces it.
+function setParams(changes, push = false) {
   for (const [k, v] of Object.entries(changes)) {
     if (v === '' || v == null) params.delete(k); else params.set(k, v);
   }
-  history.replaceState(null, '', `?${params}`);
+  const depth = (history.state?.depth ?? 0) + (push ? 1 : 0);
+  history[push ? 'pushState' : 'replaceState']({ depth }, '', `?${params}`);
 }
+function openPage(page, extra = {}) {
+  setParams({ page, ...extra }, true);
+  route();
+}
+function back() {
+  if (history.state?.depth > 0) { history.back(); return; }
+  setParams({ page: '', ev: '', rp: '', sq: '', slv: '' }); // opened from a shared link: go home
+  route();
+}
+addEventListener('popstate', () => {
+  params = new URLSearchParams(location.search);
+  route();
+});
+for (const b of document.querySelectorAll('.js-back')) b.addEventListener('click', back);
+for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => openPage(b.dataset.open));
 
-function showTab(name) {
-  if (!TABS.includes(name)) name = 'home';
-  document.body.dataset.tab = name;
-  for (const t of TABS) $(`tab-${t}`).hidden = t !== name;
+function route() {
+  const page = PAGES.includes(params.get('page')) ? params.get('page') : '';
+  const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'home';
+  document.body.dataset.tab = tab;
+  document.body.dataset.page = page;
+  for (const t of TABS) $(`tab-${t}`).hidden = !!page || t !== tab;
+  for (const p of PAGES) $(`page-${p}`).hidden = p !== page;
   for (const a of document.querySelectorAll('nav a')) {
-    if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
+    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
-  document.title = `${$(`tab-${name}`).dataset.title} — Synapse`;
+  document.title = `${(page ? $(`page-${page}`) : $(`tab-${tab}`)).dataset.title} — Synapse`;
   $('main').scrollTop = 0;
+  if (page === 'recent') renderRecent();
+  else if (page === 'detail') renderDetail();
+  else if (page === 'smells') openSmells();
+  else if (page === 'settings') openSettings();
 }
 for (const a of document.querySelectorAll('nav a')) {
   a.addEventListener('click', (e) => {
     e.preventDefault();
     setParams({ tab: a.dataset.tab });
-    showTab(a.dataset.tab);
+    route();
   });
 }
+$('q-fast').addEventListener('click', () => { // «빠른 설정» has no screen in the design yet: open the device tab
+  setParams({ tab: 'device' });
+  route();
+});
 
 // --- formatting (times shown in KST, global CLAUDE.md §5) ---
 const kstShort = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -91,73 +120,96 @@ function note(text) {
 async function reload() {
   events = (await store.all()).sort((a, b) => b.startUtc - a.startUtc);
   renderHome();
-  renderLife();
+  const page = document.body.dataset.page;
+  if (page === 'recent') renderRecent();
+  if (page === 'smells') renderSmells();
 }
 
-// --- home ---
-const RING_C = 2 * Math.PI * 88;
+// --- home (Figma 457:1064) ---
+const RING_R = 75.2;
+const RING_C = 2 * Math.PI * RING_R;
 function renderHome() {
-  $('ring-value').innerHTML = battery == null ? '—' : `${battery}<small>%</small>`;
+  const pct = battery ?? 0;
+  $('ring-value').innerHTML = battery == null ? '—' : `<span>${battery}<small>%</small></span>`;
   $('ring-arc').style.strokeDasharray = RING_C;
-  $('ring-arc').style.strokeDashoffset = RING_C * (1 - (battery ?? 0) / 100);
-
-  const today = kstDay.format(new Date());
-  const n = events.filter((e) => !e.demo && !e.timeUnsynced && kstDay.format(new Date(e.startUtc * 1000)) === today).length;
-  $('today-count').textContent = `${n}건`;
+  $('ring-arc').style.strokeDashoffset = RING_C * (1 - pct / 100);
+  // the arc runs counter-clockwise from 12 o'clock; the knob sits on its end
+  const a = (-90 - 3.6 * pct) * Math.PI / 180;
+  $('ring-knob').setAttribute('cx', (87 + RING_R * Math.cos(a)).toFixed(1));
+  $('ring-knob').setAttribute('cy', (87 + RING_R * Math.sin(a)).toFixed(1));
+  $('ring-knob').style.display = battery == null ? 'none' : '';
 
   const connected = MOCK || !!session;
-  $('sensor-state').textContent = !connected ? '연결 안 됨' : live ? SENSOR_TEXT[live.state] ?? `알 수 없음(${live.state})` : '수신 대기';
-  $('sensor-sub').textContent = live && connected && live.state >= 1 && live.state <= 3 ? `가스 저항 ${live.dropPct.toFixed(1)}% 하락` : '';
+  const st = connected && live ? SENSOR_TEXT[live.state] ?? `알 수 없음(${live.state})` : '';
+  $('sensor-state').textContent = st && live.state >= 1 && live.state <= 3 ? `${st} (가스 저항 ${live.dropPct.toFixed(1)}% 하락)` : st;
 
   const list = events.slice(0, 8);
   $('recent-cards').innerHTML = list.length
-    ? list.map((ev, i) => `<button type="button" class="log-card${i === 0 ? ' first' : ''}" data-key="${esc(keyOf(ev))}">
-        <span class="log-card-title">${esc(title(ev))}</span>${icon(evIcon(ev), 'log-card-icon')}${badges(ev)}
+    ? list.map((ev, i) => `<button type="button" class="log-card${i === 0 ? ' first' : ''}" aria-label="최근 로그 보기">
+        <span class="log-card-title">${esc(title(ev))} 감지</span>${icon(evIcon(ev), 'log-card-icon')}${badges(ev)}
         <span class="log-card-time">${esc(ago(ev))}</span></button>`).join('')
     : '<p class="empty-home">아직 감지 기록이 없습니다</p>';
 }
-$('recent-cards').addEventListener('click', (e) => {
-  const card = e.target.closest('[data-key]');
-  if (card) openDetail(byKey(card.dataset.key), null);
+$('recent-cards').addEventListener('click', (e) => { // design: the card strip opens 최근 로그
+  if (e.target.closest('.log-card')) openPage('recent');
 });
-$('open-recent').addEventListener('click', () => openRecent());
 
-// --- popups ---
-let sheetAction = null;
-let sheetEv = null;
-function openSheet(bodyHtml, actionText, onAction) {
-  $('sheet-body').innerHTML = bodyHtml;
-  $('sheet-action').textContent = actionText;
-  sheetAction = onAction;
-  $('sheet').hidden = false;
-  $('sheet-body').scrollTop = 0;
-}
-function closeSheet() {
-  $('sheet').hidden = true;
-  sheetEv = null;
-}
-$('sheet-action').addEventListener('click', () => sheetAction?.());
-$('sheet-close').addEventListener('click', closeSheet);
-$('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) closeSheet(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
-
-const logHead = (ev) => `<span class="log-bar"></span><span class="log-lines">
+// --- 최근 로그 (Figma 457:462) ---
+const logLines = (ev) => `<span class="log-lines">
   <span class="log-line">${icon('clock')}<span>${esc(ago(ev))}</span></span>
   <span class="log-line strong">${icon('map-pin')}<span>${esc(place(ev))}</span></span>
-  <span class="log-line">${icon('scan-search')}<span><b class="${ev.demo ? '' : 'hl'}">${esc(title(ev))}</b> 인식됨 ${badges(ev)}</span></span></span>`;
+  <span class="log-line gap">${icon('wind')}<span><b class="${ev.demo ? '' : 'hl'}">${esc(title(ev))}</b>인식됨 ${badges(ev)}</span></span></span>`;
 
-function openRecent() {
-  sheetEv = null;
-  const list = events.slice(0, 20);
-  openSheet(`<h2 id="sheet-title" class="sheet-title">최근 로그</h2>${list.length
-    ? `<ul class="log-list">${list.map((ev) => `<li><button type="button" class="log-item" data-key="${esc(keyOf(ev))}">${logHead(ev)}</button></li>`).join('')}</ul>`
-    : '<p class="empty">아직 감지 기록이 없습니다</p>'}`, '확인했어요', closeSheet);
-  $('sheet-body').querySelector('.log-list')?.addEventListener('click', (e) => {
-    const item = e.target.closest('[data-key]');
-    if (item) openDetail(byKey(item.dataset.key), 'recent');
-  });
+function renderRecent() {
+  const pages = Math.max(1, Math.ceil(events.length / PAGE));
+  const page = Math.min(Math.max(1, parseInt(params.get('rp'), 10) || 1), pages);
+  const slice = events.slice((page - 1) * PAGE, page * PAGE);
+  $('recent-count').textContent = events.length
+    ? `${(page - 1) * PAGE + 1}–${(page - 1) * PAGE + slice.length} / ${events.length}건` : '0건';
+  $('recent-list').innerHTML = slice.length
+    ? slice.map((ev) => `<li><button type="button" class="log-item" data-key="${esc(keyOf(ev))}">${logLines(ev)}</button></li>`).join('')
+    : '<li class="muted">아직 감지 기록이 없습니다</li>';
+  $('pager').hidden = pages <= 1;
+  $('pg-info').textContent = `${page} / ${pages}`;
+  $('pg-prev').disabled = page <= 1;
+  $('pg-next').disabled = page >= pages;
 }
+$('recent-list').addEventListener('click', (e) => {
+  const item = e.target.closest('[data-key]');
+  if (item) openPage('detail', { ev: item.dataset.key });
+});
+function recentPage(delta) {
+  setParams({ rp: String((parseInt(params.get('rp'), 10) || 1) + delta) });
+  renderRecent();
+  $('main').scrollTop = 0;
+}
+$('pg-prev').addEventListener('click', () => recentPage(-1));
+$('pg-next').addEventListener('click', () => recentPage(1));
 
+// CSV of all real events (demo events left out, docs/ble-protocol.md §3.4). UTF-8 BOM so Excel reads Korean.
+const BOM = String.fromCharCode(0xfeff);
+$('btn-csv').addEventListener('click', () => {
+  const rows = events.filter((e) => !e.demo);
+  const cell = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const head = ['time_kst', 'time_utc', 'level', 'peak_drop_pct', 'baseline_ohm', 'label', 'lat', 'lon', 'address', 'location_approx', 'replay', 'time_unsynced'];
+  const lines = rows.map((e) => [
+    e.timeUnsynced ? '' : kstIso.format(new Date(e.startUtc * 1000)),
+    e.timeUnsynced ? '' : new Date(e.startUtc * 1000).toISOString(),
+    STATE_LABEL[e.level], e.peakDropPct, e.baselineOhm ?? '', e.label ?? '',
+    e.place?.lat ?? '', e.place?.lon ?? '', e.place?.addr ?? '', e.place?.approx ? 1 : 0,
+    e.replay ? 1 : 0, e.timeUnsynced ? 1 : 0,
+  ].map(cell).join(','));
+  const blob = new Blob([BOM + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `synapse-log-${kstIso.format(new Date()).replace(/[-:]/g, '').replace(' ', '-').slice(0, 13)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  const skipped = events.length - rows.length;
+  $('recent-msg').textContent = `${rows.length}건을 내보냈습니다${skipped ? ` (시연 ${skipped}건 제외)` : ''}`;
+});
+
+// --- 상세 정보 (Figma 457:953) ---
 function traceSvg(t) {
   if (!t?.dropsPct?.length) {
     return `<p class="muted small">그래프 데이터가 없습니다${session ? '' : ' (워치를 연결하면 불러옵니다)'}</p>`;
@@ -179,35 +231,43 @@ function traceSvg(t) {
 }
 
 const kv = (k, v) => `<div class="kv"><span class="pill">${k}</span><span>${v}</span></div>`;
+// Honest display (CLAUDE.md Constraints 2): the watch does not know the smell. A real event shows the
+// user's own label when there is one, never a measured gas name.
+function smellKind(ev) {
+  if (ev.demo) return `${esc(scene(ev)?.name ?? '시연')} <span class="tag-demo">시연</span>`;
+  return ev.label ? `${esc(ev.label)} <span class="muted">(직접 붙인 라벨)</span>` : '새로운 냄새 <span class="muted">(종류 미판별)</span>';
+}
 function labelForm(ev) {
-  const opts = [...new Set(events.map((e) => e.label).filter(Boolean))];
-  return `<div class="pill">냄새 라벨</div>
+  const opts = smellNames().map((s) => s.name);
+  return `<div class="block"><span class="pill">냄새 라벨</span>
     <p class="muted small">무슨 냄새였는지 적어 두면 2단계(냄새 종류 학습)의 데이터가 됩니다.</p>
     <form id="label-form" class="form-row">
       <label class="fr-field grow"><span class="label">라벨</span><input id="label-input" list="label-options" maxlength="40" placeholder="예: 커피, 손소독제" value="${esc(ev.label ?? '')}"></label>
       <datalist id="label-options">${opts.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
       <button type="submit" class="btn-accent small">저장</button>
     </form>
-    <p id="label-msg" class="muted small" aria-live="polite"></p>`;
+    <p id="label-msg" class="muted small" aria-live="polite"></p></div>`;
 }
 
-async function openDetail(ev, from) {
-  if (!ev) return;
-  sheetEv = ev;
-  const back = from === 'recent' ? openRecent : closeSheet;
-  openSheet(`<h2 id="sheet-title" hidden>상세 로그</h2>
-    <div class="detail-head">${logHead(ev)}</div>
-    <div class="detail-card">
-      ${ev.demo ? kv('냄새(시연)', esc(scene(ev)?.name ?? '시연')) : ''}
-      ${kv('위험도', badges(ev))}
-      ${ev.demo ? '' : kv('하락률', `최대 ${ev.peakDropPct.toFixed(1)}%${ev.baselineOhm ? ` <span class="muted">· 기준선 ${fmtOhm(ev.baselineOhm)}</span>` : ''}`)}
-      ${kv('시각', esc(fmtTime(ev, kstFull)))}
-      <div class="pill">변화 그래프</div>
-      <div id="trace-box">${ev.demo ? '<p class="muted small">시연 이벤트는 측정 그래프가 없습니다</p>' : traceSvg(ev.trace)}</div>
-      <div class="pill">대처 방법</div>
-      <ul class="guide">${(GUIDE[ev.level] ?? []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-      ${ev.demo ? '<p class="muted small">시연 화면입니다. 실제로 냄새 종류를 판별한 결과가 아닙니다.</p>' : labelForm(ev)}
-    </div>`, '이전으로 돌아가기', back);
+let detailEv = null;
+async function renderDetail() {
+  const ev = byKey(params.get('ev'));
+  detailEv = ev;
+  if (!ev) {
+    $('detail-body').innerHTML = '<p class="muted">이 기록을 찾지 못했습니다</p>';
+    return;
+  }
+  $('detail-body').innerHTML = `
+    <div class="detail-head"><span class="log-bar"></span>${logLines(ev)}</div>
+    ${kv('냄새 종류', smellKind(ev))}
+    ${kv('위험도', badges(ev))}
+    ${ev.demo ? '' : kv('하락률', `최대 ${ev.peakDropPct.toFixed(1)}%${ev.baselineOhm ? ` <span class="muted">· 기준선 ${fmtOhm(ev.baselineOhm)}</span>` : ''}`)}
+    ${kv('시각', esc(fmtTime(ev, kstFull)))}
+    <div class="block"><span class="pill">변화 그래프</span>
+      <div id="trace-box" class="chart">${ev.demo ? '<p class="muted small">시연 이벤트는 측정 그래프가 없습니다</p>' : traceSvg(ev.trace)}</div></div>
+    <div class="block"><span class="pill">대처 방법</span>
+      <ul class="guide">${(GUIDE[ev.level] ?? []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>
+    ${ev.demo ? '<p class="muted small">시연 화면입니다. 실제로 냄새 종류를 판별한 결과가 아닙니다.</p>' : labelForm(ev)}`;
 
   $('label-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -216,7 +276,7 @@ async function openDetail(ev, from) {
     try {
       await store.save(ev);
       $('label-msg').textContent = v ? '저장했습니다' : '라벨을 지웠습니다';
-      renderLife();
+      $('detail-body').querySelector('.kv span:last-child').innerHTML = smellKind(ev);
     } catch (err) {
       $('label-msg').textContent = `저장 실패: ${err.message}`;
     }
@@ -229,15 +289,188 @@ async function openDetail(ev, from) {
       if (t.seq === ev.seq && t.dropsPct.length) {
         ev.trace = { intervalS: t.intervalS, dropsPct: t.dropsPct };
         await store.save(ev);
-        if (sheetEv === ev) $('trace-box').innerHTML = traceSvg(ev.trace);
-      } else if (sheetEv === ev) {
+        if (detailEv === ev) $('trace-box').innerHTML = traceSvg(ev.trace);
+      } else if (detailEv === ev) {
         $('trace-box').innerHTML = '<p class="muted small">워치에 이 이벤트의 그래프가 남아 있지 않습니다</p>';
       }
     } catch (err) {
-      if (sheetEv === ev) $('trace-box').innerHTML = `<p class="muted small">그래프를 읽지 못했습니다: ${esc(err.message)}</p>`;
+      if (detailEv === ev) $('trace-box').innerHTML = `<p class="muted small">그래프를 읽지 못했습니다: ${esc(err.message)}</p>`;
     }
   }
 }
+
+// --- 냄새 목록 (Figma 458:1301): a risk level per smell name, saved on this phone ---
+function savedLevels() {
+  try { return JSON.parse(localStorage.getItem(SMELL_LEVELS_KEY)) ?? {}; } catch { return {}; }
+}
+function smellNames() {
+  const saved = savedLevels();
+  const m = new Map();
+  for (const s of Object.values(DEMO_SCENES)) m.set(s.name, { demo: true, level: s.level });
+  for (const e of events) if (e.label && !m.has(e.label)) m.set(e.label, { demo: false, level: 1 });
+  for (const n of Object.keys(saved)) if (!m.has(n)) m.set(n, { demo: false, level: 1 });
+  return [...m].map(([name, v]) => ({ name, demo: v.demo, level: saved[name] ?? v.level }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+}
+let smellDraft = {};
+function openSmells() {
+  smellDraft = Object.fromEntries(smellNames().map((s) => [s.name, s.level]));
+  $('smell-msg').textContent = '';
+  renderSmells();
+}
+function renderSmells() {
+  const q = params.get('sq') ?? '';
+  const lv = params.get('slv') ?? '';
+  const all = smellNames();
+  for (const s of all) if (!(s.name in smellDraft)) smellDraft[s.name] = s.level;
+  const ql = q.trim().toLowerCase();
+  const rows = all.filter((s) => (!ql || s.name.toLowerCase().includes(ql)) && (!lv || String(smellDraft[s.name]) === lv));
+  const filtered = !!(q || lv);
+  if (document.activeElement !== $('smell-q')) $('smell-q').value = q;
+  $('smell-lv').value = lv;
+  $('smell-reset').hidden = !filtered;
+  $('smell-count').textContent = filtered ? `${rows.length} / 전체 ${all.length}개` : `${all.length}개`;
+  const opt = (n, cur) => `<option value="${n}" ${cur === n ? 'selected' : ''}>${esc(STATE_LABEL[n])}</option>`;
+  $('smell-list').innerHTML = rows.length
+    ? rows.map((s) => `<li class="smell-row"><b>위험 등급</b>
+        <select class="bare-select" data-name="${esc(s.name)}" aria-label="${esc(s.name)} 위험 등급">${[1, 2, 3].map((n) => opt(n, smellDraft[s.name])).join('')}</select>
+        <span class="name">${esc(s.name)}${s.demo ? '<span class="tag-demo">시연</span>' : ''}</span></li>`).join('')
+    : `<li class="empty muted">${filtered ? '조건에 맞는 냄새가 없습니다' : '저장된 냄새가 없습니다. 상세 정보에서 라벨을 붙이면 여기에 나옵니다.'}</li>`;
+}
+$('smell-list').addEventListener('change', (e) => {
+  const sel = e.target.closest('select[data-name]');
+  if (!sel) return;
+  smellDraft[sel.dataset.name] = Number(sel.value);
+  $('smell-msg').textContent = '저장하지 않은 변경이 있습니다';
+  if (params.get('slv')) renderSmells();
+});
+$('smell-q').addEventListener('input', () => { setParams({ sq: $('smell-q').value }); renderSmells(); });
+$('smell-lv').addEventListener('change', () => { setParams({ slv: $('smell-lv').value }); renderSmells(); });
+$('smell-reset').addEventListener('click', (e) => { e.preventDefault(); setParams({ sq: '', slv: '' }); renderSmells(); });
+$('smell-save').addEventListener('click', () => {
+  try {
+    localStorage.setItem(SMELL_LEVELS_KEY, JSON.stringify(smellDraft));
+    $('smell-msg').textContent = '저장했습니다';
+  } catch (err) {
+    $('smell-msg').textContent = `저장 실패: ${err.message}`;
+  }
+});
+
+// --- 알림 설정 (Figma 458:1400) ---
+const fmtPct = (v) => String(Math.round(v * 10) / 10);
+let cfgNow = null;
+async function openSettings() {
+  $('cfg-msg').textContent = '';
+  cfgNow = null;
+  let err = '';
+  $('cfg-state').textContent = '워치 설정을 읽는 중…';
+  if (MOCK) cfgNow = { ...store.config };
+  else if (session) {
+    try { cfgNow = await session.readConfig(); } catch (e) { err = e.message; }
+  }
+  $('cfg-state').textContent = cfgNow ? '워치에 저장된 설정입니다'
+    : err ? `설정을 읽지 못했습니다: ${err}` : '워치를 연결하면 바꿀 수 있습니다';
+  const t = cfgNow?.thresholdPct;
+  let idx = 2;
+  if (t != null) idx = SENSITIVITY_PCT.reduce((best, v, i) => (Math.abs(v - t) < Math.abs(SENSITIVITY_PCT[best] - t) ? i : best), 0);
+  $('sens-steps').innerHTML = SENSITIVITY_PCT.map((v, i) => `<label><input type="radio" name="sens" value="${i}" ${i === idx ? 'checked' : ''}>
+    <span class="dot"></span><span class="cap">${i * 25}%</span></label>`).join('');
+  $('strength-opts').innerHTML = [1, 2, 3, 4].map((n) => `<label><input type="radio" name="strength" value="${n}" ${cfgNow?.alertStrength === n ? 'checked' : ''}><span>${n}</span></label>`).join('');
+  $('cfg-sens').disabled = $('cfg-strength').disabled = $('cfg-save').disabled = !cfgNow;
+  showSens();
+}
+function showSens() {
+  const i = Number(document.querySelector('input[name="sens"]:checked')?.value ?? 2);
+  const v = SENSITIVITY_PCT[i];
+  const t = cfgNow?.thresholdPct;
+  const off = t != null && t !== v && !SENSITIVITY_PCT.includes(t) ? ` (워치의 지금 값 ${fmtPct(t)}% 에 가장 가까운 단계)` : '';
+  $('sens-now').textContent = `가스 저항이 기준선보다 ${fmtPct(v)}% 떨어지면 주의, ${fmtPct(v * 2)}% 면 위험${off}`;
+}
+$('sens-steps').addEventListener('change', showSens);
+$('sens-help').textContent = '알림 민감도입니다. 오른쪽(100%)으로 갈수록 작은 변화에도 알립니다. 단계별 값은 임시값이며, 측정을 마치면 확정합니다.';
+$('sens-help-btn').addEventListener('click', () => {
+  const show = $('sens-help').hidden;
+  $('sens-help').hidden = !show;
+  $('sens-help-btn').setAttribute('aria-expanded', String(show));
+});
+$('cfg-save').addEventListener('click', async () => {
+  const i = Number(document.querySelector('input[name="sens"]:checked')?.value);
+  const alertStrength = Number(document.querySelector('input[name="strength"]:checked')?.value);
+  if (!(i >= 0) || !alertStrength) {
+    $('cfg-msg').textContent = '알람 임계값과 알림 강도를 모두 정하세요';
+    return;
+  }
+  const thresholdPct = SENSITIVITY_PCT[i];
+  try {
+    if (MOCK) Object.assign(store.config, { thresholdPct, alertStrength });
+    else await session.writeConfig({ thresholdPct, alertStrength });
+    cfgNow = { thresholdPct, alertStrength };
+    showSens();
+    $('cfg-msg').textContent = '워치에 저장했습니다';
+  } catch (err) {
+    $('cfg-msg').textContent = `저장 실패(워치가 범위 밖 값을 거절했을 수 있음): ${err.message}`;
+  }
+});
+
+// --- 나의 찾기 (Figma 458:1634) ---
+async function startFind() {
+  $('find').hidden = false;
+  finding = true;
+  try {
+    await session?.findMe(true);
+  } catch (err) {
+    finding = false;
+    $('find').hidden = true;
+    note(`나의 찾기 실패: ${err.message}`);
+  }
+}
+async function stopFind() {
+  $('find').hidden = true;
+  if (!finding) return;
+  finding = false;
+  try { await session?.findMe(false); } catch (err) { note(`나의 찾기 멈추기 실패: ${err.message}`); }
+}
+for (const b of document.querySelectorAll('.js-find')) b.addEventListener('click', startFind);
+$('find-stop').addEventListener('click', stopFind);
+
+// --- demo scenes popup (device tab) ---
+let sheetAction = null;
+function openSheet(bodyHtml, actionText, onAction) {
+  $('sheet-body').innerHTML = bodyHtml;
+  $('sheet-action').textContent = actionText;
+  sheetAction = onAction;
+  $('sheet').hidden = false;
+  $('sheet-body').scrollTop = 0;
+}
+const closeSheet = () => { $('sheet').hidden = true; };
+$('sheet-action').addEventListener('click', () => sheetAction?.());
+$('sheet-close').addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) closeSheet(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('sheet').hidden) closeSheet();
+  else if (!$('find').hidden) stopFind();
+});
+$('btn-demo').addEventListener('click', () => {
+  openSheet(`<h2 id="sheet-title" class="sheet-title">시연 띄우기</h2>
+    <p class="muted small">발표용 화면입니다. 워치와 앱에 «시연» 표시가 붙습니다.</p>
+    <ul class="smell-list">${Object.entries(DEMO_SCENES).map(([n, s]) => `<li class="smell">
+      <span class="smell-icon">${icon(s.icon)}</span>
+      <span class="grow"><b>${esc(s.name)}</b> <span class="lv lv-${s.level}">${esc(STATE_LABEL[s.level])}</span></span>
+      <button type="button" class="btn-accent small" data-scene="${n}">워치에 띄우기</button></li>`).join('')}</ul>`, '닫기', closeSheet);
+  $('sheet-body').querySelector('.smell-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-scene]');
+    if (!b) return;
+    const n = Number(b.dataset.scene);
+    try {
+      if (MOCK) await onEvent(store.addDemo(n), true);
+      else await session.demo(n);
+      closeSheet();
+    } catch (err) {
+      note(`시연 실패: ${err.message}`);
+    }
+  });
+});
 
 // --- device ---
 const WATCH_NAME_KEY = 'synapse.watchName';
@@ -246,218 +479,17 @@ function renderDevice() {
   $('watch-name').textContent = localStorage.getItem(WATCH_NAME_KEY) || '사용자의 시계';
   $('device-model').textContent = MOCK ? '미리보기' : session ? session.device.name || 'Synapse' : '연결 안 됨';
   $('battery').innerHTML = battery == null ? '—' : `${battery}<small>%</small>`;
-  $('btn-find').disabled = !connected;
-  $('btn-find').classList.toggle('active', finding);
-  $('find-label').textContent = finding ? '울리는 중 · 멈추기' : '나의 찾기';
-  for (const el of document.querySelectorAll('.js-conn')) el.textContent = session ? '연결됨' : '연결 안 됨';
+  for (const b of document.querySelectorAll('.js-find')) b.disabled = !connected;
+  $('btn-demo').disabled = !connected;
+  for (const el of document.querySelectorAll('.js-conn')) el.textContent = connected ? '핸드폰과 연결되어 있습니다' : '워치와 연결되어 있지 않습니다';
   for (const b of document.querySelectorAll('.js-connect')) b.textContent = session ? '연결 끊기' : '워치 연결';
+  $('tab-home').querySelector('.js-connect').hidden = connected; // disconnect lives on the device tab
 }
 $('btn-rename').addEventListener('click', () => {
   const v = prompt('시계 이름', $('watch-name').textContent);
   if (v === null) return;
   if (v.trim()) localStorage.setItem(WATCH_NAME_KEY, v.trim()); else localStorage.removeItem(WATCH_NAME_KEY);
   renderDevice();
-});
-$('btn-find').addEventListener('click', async () => {
-  finding = !finding;
-  try {
-    await session?.findMe(finding);
-  } catch (err) {
-    finding = false;
-    note(`나의 찾기 실패: ${err.message}`);
-  }
-  renderDevice();
-});
-
-$('btn-smells').addEventListener('click', () => {
-  const can = MOCK || !!session;
-  openSheet(`<h2 id="sheet-title" class="sheet-title">냄새 목록</h2>
-    <div class="pill">실제 감지</div>
-    <div class="smell"><span class="smell-icon">${icon('wind')}</span><span class="grow"><b>새로운 냄새</b><br>
-      <span class="muted small">가스 저항이 평소 기준선보다 떨어지면 주의·위험으로 알립니다. 1단계에서는 냄새 종류를 판별하지 않습니다.</span></span></div>
-    <div class="pill">시연 냄새</div>
-    <p class="muted small">발표용 화면입니다. 워치와 앱에 «시연» 표시가 붙습니다.</p>
-    <ul class="smell-list">${Object.entries(DEMO_SCENES).map(([n, s]) => `<li class="smell">
-      <span class="smell-icon">${icon(s.icon)}</span>
-      <span class="grow"><b>${esc(s.name)}</b> <span class="lv lv-${s.level}">${esc(STATE_LABEL[s.level])}</span></span>
-      <button type="button" class="btn-accent small" data-scene="${n}" ${can ? '' : 'disabled'}>워치에 띄우기</button></li>`).join('')}</ul>
-    ${can ? '' : '<p class="muted small">워치를 연결하면 시연 화면을 띄울 수 있습니다.</p>'}`, '닫기', closeSheet);
-  $('sheet-body').querySelector('.smell-list').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-scene]');
-    if (!b) return;
-    const n = Number(b.dataset.scene);
-    try {
-      if (MOCK) await onEvent(store.addDemo(n), true);
-      else await session.demo(n);
-    } catch (err) {
-      note(`시연 실패: ${err.message}`);
-    }
-  });
-});
-
-$('btn-settings').addEventListener('click', async () => {
-  let cfg = null;
-  let err = '';
-  if (MOCK) cfg = { ...store.config };
-  else if (session) {
-    try { cfg = await session.readConfig(); } catch (e) { err = e.message; }
-  }
-  const dis = cfg ? '' : 'disabled';
-  openSheet(`<h2 id="sheet-title" class="sheet-title">세팅</h2>
-    ${cfg ? '' : `<p class="muted small">${esc(err ? `설정을 읽지 못했습니다: ${err}` : '워치를 연결하면 바꿀 수 있습니다.')}</p>`}
-    <fieldset class="field" ${dis}>
-      <legend class="label">알림 강도</legend>
-      <div class="seg">${[1, 2, 3, 4].map((n) => `<label><input type="radio" name="strength" value="${n}" ${cfg?.alertStrength === n ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
-      <span class="muted small">워치 알림음의 크기와 반복 횟수입니다. 폰 진동은 앱 화면이 열려 있을 때만 울립니다.</span>
-    </fieldset>
-    <label class="field">
-      <span class="label">주의 임계값 (가스 저항 하락률 %)</span>
-      <input id="cfg-threshold" type="number" min="0.5" step="0.5" inputmode="decimal" value="${cfg?.thresholdPct ?? ''}" ${dis}>
-      <span id="cfg-danger" class="muted small"></span>
-    </label>
-    <p id="cfg-msg" class="muted small" aria-live="polite"></p>`, cfg ? '저장' : '닫기', cfg ? saveSettings : closeSheet);
-  const showDanger = () => {
-    const t = Number($('cfg-threshold').value);
-    $('cfg-danger').textContent = t > 0 ? `위험 = 2배 (${(t * 2).toFixed(1)}%)` : '위험 = 주의의 2배';
-  };
-  $('cfg-threshold').addEventListener('input', showDanger);
-  showDanger();
-});
-async function saveSettings() {
-  const thresholdPct = Number($('cfg-threshold').value);
-  const alertStrength = Number($('sheet-body').querySelector('input[name="strength"]:checked')?.value);
-  if (!(thresholdPct > 0) || !alertStrength) {
-    $('cfg-msg').textContent = '알림 강도와 임계값을 모두 정하세요';
-    return;
-  }
-  try {
-    if (MOCK) Object.assign(store.config, { thresholdPct, alertStrength });
-    else await session.writeConfig({ thresholdPct, alertStrength });
-    $('cfg-msg').textContent = '워치에 저장했습니다';
-  } catch (err) {
-    $('cfg-msg').textContent = `저장 실패(워치가 범위 밖 값을 거절했을 수 있음): ${err.message}`;
-  }
-}
-
-// --- life: full log (global CLAUDE.md §14) ---
-const SORTS = {
-  time: { key: (e) => (e.timeUnsynced ? null : e.startUtc), first: 'desc' },
-  level: { key: (e) => e.level, first: 'desc' },
-  drop: { key: (e) => (e.demo ? null : e.peakDropPct), first: 'desc' },
-  label: { key: (e) => e.label || null, first: 'asc' },
-};
-function lifeState() {
-  const sort = SORTS[params.get('sort')] ? params.get('sort') : 'time';
-  const dir = ['asc', 'desc'].includes(params.get('dir')) ? params.get('dir') : SORTS[sort].first;
-  return {
-    q: params.get('q') ?? '', level: params.get('level') ?? '', kind: params.get('kind') ?? '',
-    sort, dir, page: Math.max(1, parseInt(params.get('page'), 10) || 1),
-  };
-}
-function lifeRows(st) {
-  const q = st.q.trim().toLowerCase();
-  const rows = events.filter((e) => (!st.level || String(e.level) === st.level)
-    && (!st.kind || (st.kind === 'demo') === !!e.demo)
-    && (!q || [title(e), e.label, place(e), STATE_LABEL[e.level]].some((s) => (s ?? '').toLowerCase().includes(q))));
-  const key = SORTS[st.sort].key;
-  const sign = st.dir === 'asc' ? 1 : -1;
-  // stable: ties keep the newest-first base order; empty values go last
-  return rows.map((e, i) => [e, i]).sort(([a, ia], [b, ib]) => {
-    const va = key(a), vb = key(b);
-    if (va == null || vb == null) return va == null && vb == null ? ia - ib : va == null ? 1 : -1;
-    const c = typeof va === 'string' ? va.localeCompare(vb, 'ko') : va - vb;
-    return c ? c * sign : ia - ib;
-  }).map(([e]) => e);
-}
-function renderLife() {
-  const st = lifeState();
-  const rows = lifeRows(st);
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
-  const page = Math.min(st.page, pages);
-  const slice = rows.slice((page - 1) * PAGE, page * PAGE);
-  const filtered = !!(st.q || st.level || st.kind);
-
-  if (document.activeElement !== $('f-q')) $('f-q').value = st.q;
-  $('f-level').value = st.level;
-  $('f-kind').value = st.kind;
-  $('f-reset').hidden = !filtered;
-  $('f-default-sort').hidden = st.sort === 'time' && st.dir === 'desc';
-  $('life-count').textContent = rows.length
-    ? `${(page - 1) * PAGE + 1}–${(page - 1) * PAGE + slice.length} / ${rows.length}건${filtered ? ` · 전체 ${events.length}건 중` : ''}`
-    : filtered ? `0 / 전체 ${events.length}건` : '0건';
-
-  for (const th of document.querySelectorAll('#tab-life th[data-sort]')) {
-    const on = th.dataset.sort === st.sort;
-    th.setAttribute('aria-sort', on ? (st.dir === 'asc' ? 'ascending' : 'descending') : 'none');
-    const ind = th.querySelector('.sort-ind');
-    ind.textContent = on ? (st.dir === 'asc' ? '▲' : '▼') : '⇅';
-    ind.classList.toggle('on', on);
-  }
-  $('life-rows').innerHTML = slice.length
-    ? slice.map((e) => `<tr tabindex="0" data-key="${esc(keyOf(e))}">
-        <td class="nowrap">${esc(fmtTime(e))}</td><td>${badges(e)}</td>
-        <td class="num">${e.demo ? '<span class="muted">—</span>' : `${e.peakDropPct.toFixed(1)}%`}</td>
-        <td>${e.label ? esc(e.label) : '<span class="muted">—</span>'}</td></tr>`).join('')
-    : `<tr><td colspan="4" class="muted">${filtered ? '조건에 맞는 기록이 없습니다' : '아직 감지 기록이 없습니다'}</td></tr>`;
-  $('pager').hidden = pages <= 1;
-  $('pg-info').textContent = `${page} / ${pages}`;
-  $('pg-prev').disabled = page <= 1;
-  $('pg-next').disabled = page >= pages;
-}
-function lifeChange(changes) {
-  setParams({ ...changes, page: changes.page ?? '' });
-  renderLife();
-  if (!('page' in changes)) return;
-  const top = $('life-sticky').offsetHeight; // keep the table head in view after paging
-  if ($('main').scrollTop > top) $('main').scrollTop = 0;
-}
-$('f-q').addEventListener('input', () => lifeChange({ q: $('f-q').value }));
-$('f-level').addEventListener('change', () => lifeChange({ level: $('f-level').value }));
-$('f-kind').addEventListener('change', () => lifeChange({ kind: $('f-kind').value }));
-$('f-reset').addEventListener('click', (e) => { e.preventDefault(); lifeChange({ q: '', level: '', kind: '' }); });
-$('f-default-sort').addEventListener('click', (e) => { e.preventDefault(); lifeChange({ sort: '', dir: '' }); });
-for (const th of document.querySelectorAll('#tab-life th[data-sort]')) {
-  th.querySelector('button').addEventListener('click', () => {
-    const st = lifeState();
-    const s = th.dataset.sort;
-    const dir = s === st.sort ? (st.dir === 'asc' ? 'desc' : 'asc') : SORTS[s].first;
-    lifeChange(s === 'time' && dir === 'desc' ? { sort: '', dir: '' } : { sort: s, dir });
-  });
-}
-$('pg-prev').addEventListener('click', () => lifeChange({ page: String(lifeState().page - 1) }));
-$('pg-next').addEventListener('click', () => lifeChange({ page: String(lifeState().page + 1) }));
-const openRow = (e) => { const tr = e.target.closest('tr[data-key]'); if (tr) openDetail(byKey(tr.dataset.key), null); };
-$('life-rows').addEventListener('click', openRow);
-$('life-rows').addEventListener('keydown', (e) => { if (e.key === 'Enter') openRow(e); });
-new ResizeObserver(() => {
-  const h = $('life-sticky').offsetHeight;
-  if (h) $('tab-life').style.setProperty('--filter-h', `${h}px`);
-}).observe($('life-sticky'));
-
-// CSV: the current filter and sort. Demo events are left out unless the "시연" filter is chosen
-// (docs/ble-protocol.md §3.4). UTF-8 BOM so Excel reads Korean.
-const BOM = String.fromCharCode(0xfeff);
-$('btn-csv').addEventListener('click', () => {
-  const st = lifeState();
-  const all = lifeRows(st);
-  const rows = st.kind === 'demo' ? all : all.filter((e) => !e.demo);
-  const cell = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const head = ['time_kst', 'time_utc', 'level', 'peak_drop_pct', 'baseline_ohm', 'label', 'lat', 'lon', 'address', 'location_approx', 'demo', 'demo_scene', 'replay', 'time_unsynced'];
-  const lines = rows.map((e) => [
-    e.timeUnsynced ? '' : kstIso.format(new Date(e.startUtc * 1000)),
-    e.timeUnsynced ? '' : new Date(e.startUtc * 1000).toISOString(),
-    STATE_LABEL[e.level], e.demo ? '' : e.peakDropPct, e.baselineOhm ?? '', e.label ?? '',
-    e.place?.lat ?? '', e.place?.lon ?? '', e.place?.addr ?? '', e.place?.approx ? 1 : 0,
-    e.demo ? 1 : 0, e.demo ? scene(e)?.name ?? e.demoScene : '', e.replay ? 1 : 0, e.timeUnsynced ? 1 : 0,
-  ].map(cell).join(','));
-  const blob = new Blob([BOM + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `synapse-log-${kstIso.format(new Date()).replace(/[-:]/g, '').replace(' ', '-').slice(0, 13)}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-  const skipped = all.length - rows.length;
-  $('life-msg').textContent = `${rows.length}건을 내보냈습니다${skipped ? ` (시연 ${skipped}건 제외)` : ''}`;
 });
 
 // --- BLE ---
@@ -470,10 +502,10 @@ async function onEvent(ev, isNew) {
   const fresh = isNew && !ev.replay;
   if (fresh && navigator.vibrate) navigator.vibrate([400, 200, 400]);
   await reload();
-  if (fresh) openRecent();
+  if (fresh) openPage('recent');
 }
 function setConnected(on) {
-  if (!on) { finding = false; live = null; }
+  if (!on) { finding = false; live = null; $('find').hidden = true; }
   renderDevice();
   renderHome();
 }
@@ -502,7 +534,7 @@ for (const btn of document.querySelectorAll('.js-connect')) {
   });
 }
 
-showTab(params.get('tab'));
 renderDevice();
 await reload();
+route();
 setInterval(renderHome, 60_000); // keep "N분 전" fresh

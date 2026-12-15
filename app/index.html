@@ -11,28 +11,33 @@
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
-<body data-tab="home">
+<body data-tab="home" data-page="">
   <div id="mock-banner" class="mock-banner" hidden>미리보기 데이터입니다 — 실제 워치 값이 아닙니다</div>
   <main id="main">
+    <!-- tabs (Figma 457:1064 홈) -->
     <section id="tab-home" data-title="홈">
       <header class="top">
-        <h1 class="logo">Synapse</h1>
-        <span class="conn js-conn">연결 안 됨</span>
+        <div class="grow">
+          <h1 class="logo">Synapse</h1>
+          <p class="conn-line"><span class="js-conn">워치와 연결되어 있지 않습니다</span><span id="sensor-state"></span></p>
+        </div>
         <button type="button" class="btn-chip js-connect">워치 연결</button>
       </header>
-      <div class="ring-wrap">
-        <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
-          <circle class="ring-track" cx="100" cy="100" r="88"/>
-          <circle id="ring-arc" class="ring-arc" cx="100" cy="100" r="88"/>
+      <div class="ring-wrap" role="img" aria-label="워치 배터리">
+        <svg class="ring" viewBox="0 0 174 174" aria-hidden="true">
+          <circle class="ring-disc" cx="87" cy="87" r="87"/>
+          <circle id="ring-arc" class="ring-arc" cx="87" cy="87" r="75.2"/>
+          <circle id="ring-knob" class="ring-knob" cx="162.2" cy="87" r="4.5"/>
         </svg>
-        <div class="ring-center"><div id="ring-value" class="ring-value">—</div><div class="ring-label">워치 배터리</div></div>
+        <div id="ring-value" class="ring-value">—</div>
       </div>
-      <div class="summary">
-        <div><div class="label">오늘 감지된 냄새</div><div id="today-count" class="value">0건</div></div>
-        <div class="divider-v"></div>
-        <div><div class="label">센서 상태</div><div id="sensor-state" class="value">연결 안 됨</div><div id="sensor-sub" class="muted small"></div></div>
+      <div class="quick">
+        <button type="button" data-open="settings"><span data-icon="bell"></span>알림 설정</button>
+        <button type="button" data-open="smells"><span data-icon="wind"></span>냄새 목록</button>
+        <button type="button" id="q-fast"><span data-icon="wrench"></span>빠른 설정</button>
+        <button type="button" class="js-find"><span data-icon="search"></span>나의 찾기</button>
       </div>
-      <button type="button" id="open-recent" class="section-title">최근 로그 <span data-icon="chevron-right"></span></button>
+      <h2 class="section-title">최근 로그</h2>
       <div id="recent-cards" class="hscroll"></div>
       <div id="notes"></div>
     </section>
@@ -48,42 +53,78 @@
       <button type="button" class="btn-accent small dev-connect js-connect">워치 연결</button>
       <div class="tiles">
         <div class="tile" role="group" aria-label="배터리 상태"><span>배터리 상태</span><span id="battery" class="tile-value">—</span></div>
-        <button type="button" id="btn-find" class="tile"><span id="find-label">나의 찾기</span><span data-icon="map-pin"></span></button>
-        <button type="button" id="btn-smells" class="tile"><span>냄새 목록</span><span data-icon="list"></span></button>
-        <button type="button" id="btn-settings" class="tile"><span>세팅</span><span data-icon="settings"></span></button>
+        <button type="button" class="tile js-find"><span>나의 찾기</span><span data-icon="search"></span></button>
+        <button type="button" class="tile" data-open="smells"><span>냄새 목록</span><span data-icon="wind"></span></button>
+        <button type="button" class="tile" data-open="settings"><span>알림 설정</span><span data-icon="bell"></span></button>
+        <button type="button" id="btn-demo" class="tile"><span>시연 띄우기</span><span data-icon="sparkles"></span></button>
       </div>
     </section>
 
-    <section id="tab-life" data-title="라이프" hidden>
+    <!-- full-screen pages (no bottom tabs) -->
+    <section id="page-recent" class="page" data-title="최근 로그" hidden>
       <header class="top"><span class="logo logo-accent">Synapse</span></header>
-      <h2 class="life-title">전체 로그</h2>
-      <div id="life-sticky" class="life-sticky">
-        <div class="form-row">
-          <label class="fr-field grow"><span class="label">검색</span><input id="f-q" type="search" placeholder="라벨·위치·위험도" autocomplete="off"></label>
-          <label class="fr-field"><span class="label">위험도</span><select id="f-level"><option value="">전체</option><option value="2">주의</option><option value="3">위험</option></select></label>
-          <label class="fr-field"><span class="label">구분</span><select id="f-kind"><option value="">전체</option><option value="real">실제</option><option value="demo">시연</option></select></label>
-        </div>
-        <div class="life-meta">
-          <span id="life-count"></span>
-          <a href="#" id="f-reset" hidden>필터 초기화</a>
-          <a href="#" id="f-default-sort" hidden>기본 정렬로 되돌리기</a>
-          <span id="life-msg" aria-live="polite"></span>
-          <button type="button" id="btn-csv" class="btn-accent small csv">CSV 내보내기</button>
-        </div>
+      <h2 class="page-title">최근 로그</h2>
+      <p class="page-sub">감지 기록을 최신순으로 보여줍니다</p>
+      <div class="page-meta">
+        <span id="recent-count"></span>
+        <span id="recent-msg" aria-live="polite"></span>
+        <button type="button" id="btn-csv" class="link-btn">CSV 내보내기</button>
       </div>
-      <table>
-        <thead><tr>
-          <th data-sort="time"><button type="button">시각<span class="sort-ind"></span></button></th>
-          <th data-sort="level"><button type="button">위험도<span class="sort-ind"></span></button></th>
-          <th data-sort="drop" class="num"><button type="button">하락률<span class="sort-ind"></span></button></th>
-          <th data-sort="label"><button type="button">라벨<span class="sort-ind"></span></button></th>
-        </tr></thead>
-        <tbody id="life-rows"></tbody>
-      </table>
+      <ul id="recent-list" class="log-list"></ul>
       <div id="pager" class="pager">
         <button type="button" id="pg-prev" class="btn-accent small">이전</button>
         <span id="pg-info"></span>
         <button type="button" id="pg-next" class="btn-accent small">다음</button>
+      </div>
+      <div class="page-actions"><button type="button" class="btn-big js-back">확인했어요</button></div>
+    </section>
+
+    <section id="page-detail" class="page" data-title="상세 정보" hidden>
+      <header class="top"><span class="logo logo-accent">Synapse</span></header>
+      <h2 class="page-title">상세 정보</h2>
+      <p class="page-sub">측정된 냄새의 상세 정보를 알려드립니다</p>
+      <div id="detail-body"></div>
+      <div class="page-actions"><button type="button" class="btn-big js-back">이전으로 돌아가기</button></div>
+    </section>
+
+    <section id="page-smells" class="page" data-title="냄새 목록" hidden>
+      <header class="top"><span class="logo logo-accent">Synapse</span></header>
+      <h2 class="page-title">냄새 목록</h2>
+      <p class="page-sub">저장된 냄새를 확인할 수 있습니다</p>
+      <input id="smell-q" class="search" type="search" placeholder="냄새 이름 검색" aria-label="냄새 이름 검색" autocomplete="off">
+      <div class="smell-filter">
+        <span id="smell-count" class="muted"></span>
+        <label><b>위험 등급</b> <select id="smell-lv" class="bare-select"><option value="">전체</option><option value="1">일상</option><option value="2">주의</option><option value="3">위험</option></select></label>
+        <a href="#" id="smell-reset" hidden>필터 초기화</a>
+      </div>
+      <ul id="smell-list" class="smell-list"></ul>
+      <p class="muted small">냄새 이름은 상세 정보에서 붙인 라벨과 시연 냄새입니다. 1단계 워치는 냄새 종류를 판별하지 않으므로 이 등급은 기록용입니다.</p>
+      <p id="smell-msg" class="msg" aria-live="polite"></p>
+      <div class="page-actions two">
+        <button type="button" class="btn-big js-back">나가기</button>
+        <button type="button" id="smell-save" class="btn-big">저장</button>
+      </div>
+    </section>
+
+    <section id="page-settings" class="page" data-title="알림 설정" hidden>
+      <header class="top"><span class="logo logo-accent">Synapse</span></header>
+      <h2 class="page-title">알림 설정</h2>
+      <p id="cfg-state" class="page-sub"></p>
+      <fieldset id="cfg-sens" class="field">
+        <legend class="field-title">알람 임계값 <button type="button" id="sens-help-btn" class="help-btn" aria-label="알람 임계값 설명" aria-expanded="false"><span data-icon="circle-question-mark"></span></button></legend>
+        <div class="steps" id="sens-steps"></div>
+        <p id="sens-help" class="muted small" hidden></p>
+        <p id="sens-now" class="muted small"></p>
+      </fieldset>
+      <fieldset id="cfg-strength" class="field">
+        <legend class="field-title">알림 강도</legend>
+        <div class="options" id="strength-opts"></div>
+        <p class="muted small">워치 알림음의 크기와 반복 횟수입니다(워치에 진동 모터가 없습니다). 폰 진동은 앱 화면이 열려 있을 때만 울립니다.</p>
+      </fieldset>
+      <p id="cfg-msg" class="msg" aria-live="polite"></p>
+      <div class="page-actions two">
+        <button type="button" class="btn-big js-back">나가기</button>
+        <button type="button" id="cfg-save" class="btn-big">저장</button>
       </div>
     </section>
   </main>
@@ -91,14 +132,23 @@
   <nav>
     <a href="?tab=home" data-tab="home"><span data-icon="house"></span>홈</a>
     <a href="?tab=device" data-tab="device"><span data-icon="watch"></span>기기</a>
-    <a href="?tab=life" data-tab="life"><span data-icon="notebook-text"></span>라이프</a>
   </nav>
 
+  <!-- 나의 찾기 (Figma 458:1634) -->
+  <div id="find" class="sheet-scrim" hidden>
+    <div class="find-card" role="dialog" aria-modal="true" aria-labelledby="find-title">
+      <h2 id="find-title" class="find-title">나의 찾기</h2>
+      <div class="find-body"><span data-icon="bell-ring"></span><p>워치를 울리고 있어요!</p></div>
+      <button type="button" id="find-stop" class="btn-big">중지하기</button>
+    </div>
+  </div>
+
+  <!-- small popup: demo scenes -->
   <div id="sheet" class="sheet-scrim" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <button type="button" id="sheet-close" class="sheet-close" aria-label="닫기"><span data-icon="x"></span></button>
       <div id="sheet-body" class="sheet-body"></div>
-      <button type="button" id="sheet-action" class="btn-accent sheet-action">확인했어요</button>
+      <button type="button" id="sheet-action" class="btn-big sheet-action">닫기</button>
     </div>
   </div>
 </body>
