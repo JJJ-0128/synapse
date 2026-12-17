@@ -1,4 +1,4 @@
-import { STATE_LABEL, SENSOR_TEXT, DEMO_SCENES, GUIDE, SENSITIVITY_PCT, SMELL_LEVELS_KEY } from './config.js';
+import { STATE_LABEL, SENSOR_TEXT, DEMO_SCENES, GUIDE, SENSITIVITY_PCT, SMELL_LEVELS_KEY, VIBRATE_PATTERNS, ALERT_STRENGTH_KEY, DEFAULT_ALERT_STRENGTH } from './config.js';
 import * as ble from './ble.js';
 import * as db from './db.js';
 import { icon } from './icons.js';
@@ -16,6 +16,9 @@ const store = MOCK
   : { all: () => db.getAll('events'), save: (ev) => db.put('events', ev) };
 
 let session = null;
+let device = null; // the watch picked in the chooser this page load (auto-reconnect target)
+let reconnecting = false;
+let reconnectTimer = null;
 let live = MOCK ? store.live : null;
 let battery = MOCK ? store.battery : null;
 let finding = false;
@@ -352,7 +355,7 @@ async function openSettings() {
   $('cfg-state').textContent = '워치 설정을 읽는 중…';
   if (MOCK) cfgNow = { ...store.config };
   else if (session) {
-    try { cfgNow = await session.readConfig(); } catch (e) { err = e.message; }
+    try { cfgNow = await session.readConfig(); rememberStrength(cfgNow.alertStrength); } catch (e) { err = e.message; }
   }
   $('cfg-state').textContent = cfgNow ? '워치에 저장된 설정입니다'
     : err ? `설정을 읽지 못했습니다: ${err}` : '워치를 연결하면 바꿀 수 있습니다';
@@ -391,6 +394,7 @@ $('cfg-save').addEventListener('click', async () => {
     if (MOCK) Object.assign(store.config, { thresholdPct, alertStrength });
     else await session.writeConfig({ thresholdPct, alertStrength });
     cfgNow = { thresholdPct, alertStrength };
+    rememberStrength(alertStrength);
     showSens();
     $('cfg-msg').textContent = '워치에 저장했습니다';
   } catch (err) {
@@ -467,8 +471,10 @@ function renderDevice() {
   $('battery').innerHTML = battery == null ? '—' : `${battery}<small>%</small>`;
   for (const b of document.querySelectorAll('.js-find')) b.disabled = !connected;
   $('btn-demo').disabled = !connected;
-  for (const el of document.querySelectorAll('.js-conn')) el.textContent = connected ? '핸드폰과 연결되어 있습니다' : '워치와 연결되어 있지 않습니다';
-  for (const b of document.querySelectorAll('.js-connect')) b.textContent = session ? '연결 끊기' : '워치 연결';
+  for (const el of document.querySelectorAll('.js-conn')) {
+    el.textContent = connected ? '핸드폰과 연결되어 있습니다' : reconnecting ? '연결이 끊겨 다시 연결하는 중…' : '워치와 연결되어 있지 않습니다';
+  }
+  for (const b of document.querySelectorAll('.js-connect')) b.textContent = session ? '연결 끊기' : reconnecting ? '다시 연결 멈추기' : '워치 연결';
   $('tab-home').querySelector('.js-connect').hidden = MOCK; // shows «연결 끊기» while connected
 }
 $('btn-rename').addEventListener('click', () => {
@@ -483,10 +489,18 @@ function onLive(l) {
   live = l;
   renderHome();
 }
+function rememberStrength(n) {
+  if (n >= 1 && n <= 4) localStorage.setItem(ALERT_STRENGTH_KEY, String(n));
+}
+function vibratePattern() {
+  const n = Number(localStorage.getItem(ALERT_STRENGTH_KEY)) || DEFAULT_ALERT_STRENGTH;
+  return VIBRATE_PATTERNS[Math.min(4, Math.max(1, n)) - 1];
+}
 async function onEvent(ev, isNew) {
-  // Vibrate once, when a live (not replayed) event first arrives. Location: step 5 (Kakao).
+  // Vibrate once, when a live (not replayed) event first arrives, with the 알림 강도 pattern.
+  // Location: step 5 (Kakao).
   const fresh = isNew && !ev.replay;
-  if (fresh && navigator.vibrate) navigator.vibrate([400, 200, 400]);
+  if (fresh && navigator.vibrate) navigator.vibrate(vibratePattern());
   await reload();
   if (fresh) openPage('recent');
 }
@@ -495,19 +509,59 @@ function setConnected(on) {
   renderDevice();
   renderHome();
 }
+// Auto-reconnect: a drop the user did not ask for (e.g. 12-15 ethanol test, reason 520) retries the
+// same watch with backoff; the sync on reconnect then picks up whatever the watch closed meanwhile.
+const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 30000];
+const bleHandlers = {
+  onLive, onEvent, onNote: note,
+  onBattery: (pct) => { battery = pct; renderHome(); renderDevice(); },
+  onDisconnect: () => {
+    const unexpected = !!session; // a user disconnect clears session first
+    session = null;
+    setConnected(false);
+    if (unexpected) scheduleReconnect(0);
+  },
+};
+function stopReconnect() {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  reconnecting = false;
+  renderDevice();
+}
+function scheduleReconnect(attempt) {
+  if (attempt >= RECONNECT_DELAYS_MS.length) {
+    stopReconnect();
+    note('워치와 다시 연결하지 못했습니다. «워치 연결» 을 눌러 주세요.');
+    return;
+  }
+  reconnecting = true;
+  renderDevice();
+  reconnectTimer = setTimeout(async () => {
+    if (!reconnecting) return;
+    try {
+      const s = await ble.open(device, bleHandlers);
+      if (!reconnecting) { s.disconnect(); return; } // cancelled while connecting
+      session = s;
+      stopReconnect();
+      setConnected(true);
+      note('워치와 다시 연결되었습니다');
+      await reload();
+    } catch {
+      if (reconnecting) scheduleReconnect(attempt + 1);
+    }
+  }, RECONNECT_DELAYS_MS[attempt]);
+}
 for (const btn of document.querySelectorAll('.js-connect')) {
   btn.addEventListener('click', async () => {
     if (MOCK) { note('미리보기 모드에서는 연결하지 않습니다'); return; }
-    if (session) { session.disconnect(); return; }
+    if (reconnecting) { stopReconnect(); return; } // button reads «다시 연결 멈추기»
+    if (session) { const s = session; session = null; s.disconnect(); setConnected(false); return; }
     if (!ble.isSupported()) { note('이 브라우저는 Web Bluetooth 를 지원하지 않습니다. Android Chrome 에서 여세요.'); return; }
     for (const b of document.querySelectorAll('.js-connect')) b.disabled = true;
     for (const el of document.querySelectorAll('.js-conn')) el.textContent = '연결 중…';
     try {
-      session = await ble.connect({
-        onLive, onEvent, onNote: note,
-        onBattery: (pct) => { battery = pct; renderHome(); renderDevice(); },
-        onDisconnect: () => { session = null; setConnected(false); },
-      });
+      session = await ble.connect(bleHandlers);
+      device = session.device;
       setConnected(true);
       await reload();
     } catch (e) {

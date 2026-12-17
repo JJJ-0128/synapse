@@ -75,12 +75,29 @@ function op(code, arg, argBytes) {
 export const isSupported = () => 'bluetooth' in navigator;
 
 // handlers: onLive(live), onEvent(event, isNew), onBattery(pct), onDisconnect(), onNote(text)
+// Opens the chooser (needs a user gesture), then attaches like open().
 export async function connect(handlers) {
   const device = await navigator.bluetooth.requestDevice({
     filters: [{ services: [BLE.SERVICE] }],
     optionalServices: ['battery_service'],
   });
-  device.addEventListener('gattserverdisconnected', () => handlers.onDisconnect?.());
+  return open(device, handlers);
+}
+
+// Connects to a device picked earlier in this page (no gesture needed), so the app can reconnect
+// by itself after a drop. Handlers are set with on… properties, not addEventListener, so a
+// reconnect replaces them instead of stacking a second copy on the same object.
+export async function open(device, handlers) {
+  device.ongattserverdisconnected = () => handlers.onDisconnect?.();
+  try {
+    return await attach(device, handlers);
+  } catch (e) {
+    if (device.gatt.connected) device.gatt.disconnect(); // half-set-up link: drop it, let the caller retry
+    throw e;
+  }
+}
+
+async function attach(device, handlers) {
   const server = await device.gatt.connect();
   const svc = await server.getPrimaryService(BLE.SERVICE);
   const ch = {};
@@ -119,18 +136,18 @@ export async function connect(handlers) {
     if (!ev.open) { confirmed.add(ev.seq); await advance(); }
     handlers.onEvent?.(ev, !prev);
   }
-  ch.EVENT.addEventListener('characteristicvaluechanged', (e) => {
+  ch.EVENT.oncharacteristicvaluechanged = (e) => {
     const ev = parseEvent(e.target.value); // parse now: the DataView may be reused by the next packet
     queue = queue.then(() => handleEvent(ev)).catch((err) => handlers.onNote?.(`이벤트 저장 실패: ${err.message}`));
-  });
-  ch.LIVE.addEventListener('characteristicvaluechanged', (e) => handlers.onLive?.(parseLive(e.target.value)));
+  };
+  ch.LIVE.oncharacteristicvaluechanged = (e) => handlers.onLive?.(parseLive(e.target.value));
   await ch.EVENT.startNotifications();
   await ch.LIVE.startNotifications();
 
   try {
     const bat = await (await server.getPrimaryService('battery_service')).getCharacteristic('battery_level');
     handlers.onBattery?.((await bat.readValue()).getUint8(0));
-    bat.addEventListener('characteristicvaluechanged', (e) => handlers.onBattery?.(e.target.value.getUint8(0)));
+    bat.oncharacteristicvaluechanged = (e) => handlers.onBattery?.(e.target.value.getUint8(0));
     await bat.startNotifications();
   } catch {
     handlers.onNote?.('배터리 정보를 읽지 못했습니다');

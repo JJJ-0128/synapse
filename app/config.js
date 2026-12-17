@@ -39,6 +39,13 @@ export const DEMO_SCENES = {
 // (PLAN.md 2026-12-15 12:40): every stop gave 0 alerts on room air / apple / coffee and danger on ethanol.
 export const SENSITIVITY_PCT = [20, 15, 10, 7.5, 5];
 
+// 알림 강도 1~4 = phone vibration pattern (ms on/off). The watch has no motor and no speaker fitted
+// (2026-12-17 student decision), so the strength the watch stores in CONFIG only drives the phone.
+// The app remembers the last value it read or saved, so a new event does not wait on a GATT read.
+export const VIBRATE_PATTERNS = [[300], [400, 200, 400], [500, 150, 500, 150, 500], [700, 150, 700, 150, 700, 150, 700]];
+export const ALERT_STRENGTH_KEY = 'synapse.alertStrength';
+export const DEFAULT_ALERT_STRENGTH = 2;
+
 // 냄새 목록: the risk level the user gives each smell name (this phone only, localStorage).
 export const SMELL_LEVELS_KEY = 'synapse.smellLevels';
 
