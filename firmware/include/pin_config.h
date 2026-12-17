@@ -18,3 +18,12 @@
 #define IIC_SCL 14
 #define TP_INT 38
 #define TP_RESET 9
+
+// Audio: ES8311 codec (I2C 0x18) over I2S + speaker amp enable. From Waveshare's 08_ES8311 example
+// (i2s.setPins(41, 45, 40, 42, 16) and pinMode(46) HIGH) - not in their pin_config.h.
+#define I2S_BCLK 41
+#define I2S_WS 45
+#define I2S_DOUT 40
+#define I2S_DIN 42
+#define I2S_MCLK 16
+#define PA_EN 46

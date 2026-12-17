@@ -319,6 +319,7 @@ void ble_set_warming(bool on) {
 }
 
 uint16_t ble_threshold_x10() { return thresholdX10; }
+uint8_t ble_alert_strength() { return alertStrength; }
 
 bool clock_now_utc(uint32_t &utc) {
   if (!timeSynced) return false;

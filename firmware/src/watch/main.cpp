@@ -1,8 +1,8 @@
 // Synapse watch firmware (env:watch). GUI + BME690 sampling + rule-based detection (detect.cpp)
-// + BLE GATT server (docs/ble-protocol.md). No alert sound yet (ES8311 is a later step).
+// + BLE GATT server (docs/ble-protocol.md) + alert sound (audio.cpp, ES8311).
 // Serial prints the same CSV as env:bringup (ms,temp_c,hum_pct,press_hpa,gas_ohm,status).
 // Serial commands (115200, one character):
-//   w = warm-up screen demo (20 s)   i = idle   c = caution card (25%)   d = danger card (55%)
+//   w = warm-up screen demo (20 s)   i = idle   c = caution card (25%)   d = danger card (55%) - c/d also beep
 //   1..3 = demo cards          a = ack (same as the card button)
 // On the watch: swipe left/right on idle = demo cards; BOOT = next demo card on idle/demo, ack on a detection card.
 // The percentages above are fake test values, not measurements.
@@ -17,6 +17,7 @@
 #include "sensor.h"
 #include "ble.h"
 #include "detect.h"
+#include "audio.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
 static Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RESET, 0, LCD_WIDTH, LCD_HEIGHT, LCD_COL_OFFSET, 0, 0, 0);
@@ -61,13 +62,17 @@ static void refreshIdle() {
 
 static void onBleDemo(uint8_t scene) {
   warmDemo = false;
-  if (scene == 0) ui_show_idle();
-  else ui_show_demo(scene - 1);
+  if (scene == 0) {
+    ui_show_idle();
+  } else {
+    ui_show_demo(scene - 1);
+    audio_alert(ST_CAUTION, ble_alert_strength());  // demo events are stored as caution (ble_poll)
+  }
 }
 
 static void onBleFindMe(bool on) {
-  // No sound yet (ES8311 is the next step) - logged so the round trip can be checked.
-  Serial.printf("# FIND_ME %s (not implemented on the watch yet)\n", on ? "on" : "off");
+  audio_find(on);
+  Serial.printf("# FIND_ME %s\n", on ? "on" : "off");
 }
 
 static ui_level uiLevel(uint8_t st) { return st == ST_DANGER ? UI_DANGER : UI_CAUTION; }
@@ -82,10 +87,12 @@ static void handleDetect() {
     case DC_OPEN:
       ble_event_open(det.level, det.peakDropX10, det.baselineOhm);
       ui_show_detect(uiLevel(det.level), det.peakDropX10 / 10);
+      audio_alert(det.level, ble_alert_strength());
       break;
     case DC_ESCALATE:
       ble_event_update(det.level, det.peakDropX10, det.durationS);
       ui_show_detect(UI_DANGER, det.peakDropX10 / 10);
+      audio_alert(ST_DANGER, ble_alert_strength());
       break;
     case DC_CLOSE:
       ble_event_close(det.level, det.peakDropX10, det.durationS);
@@ -192,8 +199,8 @@ static void handleSerial() {
     warmDemo = false;  // any command ends the warm-up demo ('w' restarts it)
     if (c == 'w') startWarmDemo();
     else if (c == 'i') ui_show_idle();
-    else if (c == 'c') ui_show_detect(UI_CAUTION, 25);
-    else if (c == 'd') ui_show_detect(UI_DANGER, 55);
+    else if (c == 'c') { ui_show_detect(UI_CAUTION, 25); audio_alert(ST_CAUTION, ble_alert_strength()); }
+    else if (c == 'd') { ui_show_detect(UI_DANGER, 55); audio_alert(ST_DANGER, ble_alert_strength()); }
     else if (c == 'a') ui_ack();
     else if (c >= '1' && c < '1' + ui_demo_count()) ui_show_demo(c - '1');
     else {
@@ -244,6 +251,8 @@ void setup() {
   }
 
   ui_init();
+  ui_set_ack_cb(audio_stop);  // the card's confirm button / BOOT silences the alert
+  Serial.printf("# audio ES8311: %s\n", audio_begin() ? "ok" : "FAILED");
   sensorOk = sensor_begin();
   ble_begin({onBleDemo, onBleFindMe});
   detect_begin(millis());

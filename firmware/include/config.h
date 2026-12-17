@@ -62,5 +62,21 @@ static const uint8_t CONFIRM_SAMPLES = 2;
 static const uint8_t CLOSE_SAMPLES = 10;
 static const uint32_t EVENT_MAX_MS = 15 * 60000UL;
 
+// ---- Alert sound (audio.cpp) ----
+// The board has the ES8311 codec + amp but no speaker fitted (2-pin connector empty, 2026-12-17); the
+// student chose not to add one, so these play into nothing until a speaker is plugged in. Codec init is
+// checked on the device (# audio ES8311: ok), the sound itself never was.
+// Alert strength 1..4 (app «알림 강도»; the watch has no vibration motor) = codec volume + how many times
+// the beep group repeats. Design values, to be tuned by ear on the watch. Waveshare's example plays at 85.
+static const uint8_t ALERT_VOLUME[4] = {65, 72, 79, 85};  // es8311_voice_volume_set, 0..100
+static const uint8_t ALERT_REPEATS[4] = {1, 2, 3, 5};
+static const uint16_t ALERT_CAUTION_HZ = 1500;  // 2 beeps per group
+static const uint16_t ALERT_DANGER_HZ = 2400;   // 3 faster beeps per group
+static const uint16_t FIND_HZ = 2000;
+static const uint8_t FIND_VOLUME = 85;
+static const uint32_t FIND_MAX_MS = 60000;      // FIND_ME stops by itself if the app never sends "off"
+static const uint32_t AUDIO_SAMPLE_RATE = 16000;
+static const float AUDIO_AMPLITUDE = 0.25f;     // of full scale, leaves headroom for the codec gain
+
 static const uint32_t BATTERY_PERIOD_MS = 60000;
 static const int32_t KST_OFFSET_S = 9 * 3600;
