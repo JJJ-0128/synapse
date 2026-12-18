@@ -209,9 +209,19 @@ input, select {
 .smell-filter #smell-count { margin-right: auto; }
 .smell-filter a { color: var(--text); }
 .bare-select {
+  -webkit-appearance: none; appearance: none;
   height: auto; border: 0; border-radius: 0; padding: 0 2px; background: none; text-decoration: underline;
   font: 400 0.75rem/1.2 var(--font); color: var(--text); cursor: pointer;
 }
+/* Figma 458:1357: solid 9px ▼ after «전체» (the native arrow is hidden above) */
+.caret-wrap { position: relative; display: inline-flex; align-items: center; }
+.caret-wrap .bare-select { padding-right: 16px; }
+.caret-wrap::after {
+  content: ""; position: absolute; right: 2px; top: 50%; margin-top: -3px; pointer-events: none;
+  border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 7px solid var(--text);
+}
+/* Figma 458:1369: the row level reads as plain text; it is still a select (tap to change) */
+.smell-row .bare-select { text-decoration: none; }
 .smell-list li + li { margin-top: 5px; }
 .smell-row {
   display: flex; align-items: center; gap: 12px; min-height: 65px; padding: 0 20px;
@@ -219,7 +229,7 @@ input, select {
 }
 .smell-row b { font-weight: 700; }
 /* Figma 500:676… 1×24 divider between «위험 등급» and the level (2px after the label, 10px before the level) */
-.smell-row .divider { flex: none; width: 1px; height: 24px; margin-left: -10px; background: var(--text); }
+.smell-row .divider { flex: none; width: 1px; height: 24px; margin: 0 -4px 0 -10px; background: var(--text); }
 .smell-row .name { margin-left: auto; text-align: right; }
 .smell-row .tag-demo { margin-left: 6px; }
 .vib-test { display: flex; flex-direction: column; align-items: center; gap: var(--s-xs); margin-top: var(--s-sm); text-align: center; }

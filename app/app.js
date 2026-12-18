@@ -337,7 +337,8 @@ function renderSmells() {
   if (document.activeElement !== $('smell-q')) $('smell-q').value = q;
   $('smell-lv').value = lv;
   $('smell-reset').hidden = !filtered;
-  $('smell-count').textContent = filtered ? `${rows.length} / 전체 ${all.length}개` : `${all.length}개`;
+  // Figma 458:1301 shows no count; it appears only while a search/filter narrows the list
+  $('smell-count').textContent = filtered ? `${rows.length} / 전체 ${all.length}개` : '';
   const opt = (n, cur) => `<option value="${n}" ${cur === n ? 'selected' : ''}>${esc(STATE_LABEL[n])}</option>`;
   const nameCell = (s) => {
     if (s.orig === smellEditing) {
