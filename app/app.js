@@ -349,7 +349,7 @@ function renderSmells() {
     return `<span class="name">${esc(s.name)}${renamed}</span>${edit}`;
   };
   $('smell-list').innerHTML = rows.length
-    ? rows.map((s) => `<li class="smell-row"><b>위험 등급</b>
+    ? rows.map((s) => `<li class="smell-row"><b>위험 등급</b><span class="divider" aria-hidden="true"></span>
         <select class="bare-select" data-orig="${esc(s.orig)}" aria-label="${esc(s.name)} 위험 등급">${[1, 2, 3].map((n) => opt(n, s.level)).join('')}</select>
         ${nameCell(s)}</li>`).join('')
     : `<li class="empty muted">${filtered ? '조건에 맞는 냄새가 없습니다' : '저장된 냄새가 없습니다. 상세 정보에서 라벨을 붙이면 여기에 나옵니다.'}</li>`;

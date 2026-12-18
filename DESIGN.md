@@ -75,4 +75,5 @@ spacing: 4px 기준 — xs 4 · sm 8 · md 16 · lg 24 · xl 32 (전역과 같�
 - **팝업(나의 찾기):** scrim + 흐림 위 흰 카드 `min(322px, 92vw) × min(715px, 86vh)`, radius 18.
 - **알약 라벨:** accent 바탕, on-accent 글자, radius 18, 최소 폭 95px — 상세 정보 항목 이름.
 - **위험도 배지:** 일상 = accent-pick, 주의 = caution, 위험 = danger, 시연 = text 바탕 흰 글자.
-- **냄새 목록:** 검색창(1px text 테두리, radius 18, 높이 46) + «위험 등급 전체 ▼» 필터 + accent-half 행. 상태는 URL `?sq=&slv=`.
+- **냄새 목록:** 검색창(1px text 테두리, radius 18, 높이 46) + «위험 등급 전체 ▼» 필터 + accent-half 행(«위험 등급» 뒤 1×24 text 세로 구분선, Figma 500:676). 상태는 URL `?sq=&slv=`.
+- **폭(402 프레임, 2026-12-19 Figma 수정판):** 홈 메뉴 카드·«최근 로그» 머리줄 324px(`--menu-w`, 홈 로그 카드도 이 왼쪽 끝에서 시작) · 최근 로그 카드 322px(`--log-w`) · 냄새 목록 검색창·필터·행 307px(`--smell-w`). 홈 «최근 로그» 오른쪽 «기록 더보기» 밑줄 링크(Figma 500:663) → 최근 로그 페이지.

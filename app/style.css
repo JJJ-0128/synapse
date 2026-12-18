@@ -24,6 +24,8 @@
   --overlay: 0 4px 12px rgba(23, 32, 42, 0.10), 0 2px 4px rgba(23, 32, 42, 0.06);
   --control-h: 46px;
   --content-w: 340px;
+  /* Figma widths (402 frame): home menu card 457:1123, log cards 457:855, smell rows/search 458:1359 */
+  --menu-w: 324px; --log-w: 322px; --smell-w: 307px;
 }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
@@ -78,17 +80,22 @@ main > section { max-width: 480px; margin: 0 auto; }
 .ring-value small { font: 400 0.75rem/1.2 var(--font); }
 .quick {
   display: flex; justify-content: space-around; background: var(--surface); border-radius: var(--r-lg);
-  box-shadow: var(--shadow-menu); padding: 11px var(--s-sm) 12px; margin: 0 -1px;
+  box-shadow: var(--shadow-menu); padding: 11px var(--s-sm) 12px; max-width: var(--menu-w); margin: 0 auto;
 }
 .quick button {
   display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0;
   font: 500 0.75rem/1.2 var(--font); color: var(--text); cursor: pointer;
 }
 .quick button svg { width: 23px; height: 23px; }
-.section-title { margin: 49px 0 16px; color: var(--on-grad); font: 700 1rem/1.2 var(--font); }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; max-width: var(--menu-w); margin: 49px auto 16px; }
+.section-title { margin: 0; color: var(--on-grad); font: 700 1rem/1.2 var(--font); }
+/* Figma 500:663 «기록 더보기» → 최근 로그 page */
+.more-link { background: none; border: 0; padding: 0; color: var(--on-grad); font: 400 0.75rem/1.2 var(--font); text-decoration: underline; cursor: pointer; }
 .hscroll {
-  display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--s-xl); scrollbar-width: none;
-  margin: 0 calc(-1 * var(--s-xl)); padding: 0 var(--s-xl) 12px;
+  /* cards start at the menu card's left edge (Figma x 39); % = main's content width */
+  --hs-pad: calc(var(--s-xl) + max(0px, (100% - var(--menu-w)) / 2));
+  display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--hs-pad); scrollbar-width: none;
+  margin: 0 calc(-1 * var(--s-xl)); padding: 0 var(--hs-pad) 12px;
 }
 .log-card {
   flex: 0 0 142px; height: 186px; scroll-snap-align: start; display: flex; flex-direction: column;
@@ -151,7 +158,9 @@ main > section { max-width: 480px; margin: 0 auto; }
 .pager { display: flex; justify-content: center; align-items: center; gap: var(--s-md); margin-top: var(--s-md); font-size: 0.875rem; }
 
 /* log cards (최근 로그) and the detail head */
-.log-list, .smell-list { list-style: none; margin: 0; padding: 0; }
+.log-list, .smell-list { list-style: none; margin: 0 auto; padding: 0; }
+#page-recent .page-meta, #page-recent .log-list, #page-recent .pager { width: 100%; max-width: var(--log-w); margin-inline: auto; }
+#page-smells .search, #page-smells .smell-filter, #page-smells .smell-list { width: 100%; max-width: var(--smell-w); margin-inline: auto; }
 .log-list li + li { margin-top: 3px; }
 .log-item {
   display: block; width: 100%; text-align: left; border: 1px solid var(--surface); border-radius: var(--r-lg);
@@ -209,6 +218,8 @@ input, select {
   border-radius: var(--r-md); background: var(--accent-half); font: 400 0.75rem/1.2 var(--font);
 }
 .smell-row b { font-weight: 700; }
+/* Figma 500:676… 1×24 divider between «위험 등급» and the level (2px after the label, 10px before the level) */
+.smell-row .divider { flex: none; width: 1px; height: 24px; margin-left: -10px; background: var(--text); }
 .smell-row .name { margin-left: auto; text-align: right; }
 .smell-row .tag-demo { margin-left: 6px; }
 .vib-test { display: flex; flex-direction: column; align-items: center; gap: var(--s-xs); margin-top: var(--s-sm); text-align: center; }
