@@ -129,6 +129,8 @@ main > section { max-width: 480px; margin: 0 auto; }
   border: 0; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-btn);
   font: 600 0.875rem/1.4 var(--font); cursor: pointer;
 }
+.tile-wide { grid-column: 1 / -1; min-height: var(--control-h); flex-direction: row; }
+.tile[hidden] { display: none; }
 .tile svg { width: 24px; height: 24px; }
 .tile-value { font: 700 1.5rem/1.2 var(--font); }
 .tile-value small { font-size: 1rem; }

@@ -574,6 +574,19 @@ for (const btn of document.querySelectorAll('.js-connect')) {
   });
 }
 
+// --- installable PWA: service worker + «홈 화면에 앱 설치» tile on 빠른 설정 ---
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; $('btn-install').hidden = false; });
+window.addEventListener('appinstalled', () => { installPrompt = null; $('btn-install').hidden = true; note('홈 화면에 Synapse 앱을 설치했습니다'); });
+$('btn-install').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  const p = installPrompt;
+  installPrompt = null;
+  $('btn-install').hidden = true;
+  await p.prompt();
+});
+
 renderDevice();
 await reload();
 route();

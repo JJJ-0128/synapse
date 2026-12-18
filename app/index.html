@@ -7,6 +7,7 @@
   <!-- Lucide "wind" on primary background (global CLAUDE.md §22), base64 because Pages serves under /synapse/ -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNSIgZmlsbD0iIzI0NTRENiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNCkgc2NhbGUoMC42NjY3KSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEyLjggMTkuNkEyIDIgMCAxIDAgMTQgMTZIMiIvPjxwYXRoIGQ9Ik0xNy41IDhhMi41IDIuNSAwIDEgMSAyIDRIMiIvPjxwYXRoIGQ9Ik05LjggNC40QTIgMiAwIDEgMSAxMSA4SDIiLz48L2c+PC9zdmc+Cg==">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="theme-color" content="#72C1C3">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
@@ -57,6 +58,7 @@
       <div class="tiles">
         <div class="tile" role="group" aria-label="배터리 상태"><span>배터리 상태</span><span id="battery" class="tile-value">—</span></div>
         <button type="button" id="btn-demo" class="tile"><span>시연 띄우기</span><span data-icon="sparkles"></span></button>
+        <button type="button" id="btn-install" class="tile tile-wide" hidden><span>홈 화면에 앱 설치</span><span data-icon="download"></span></button>
       </div>
       <div class="page-actions"><button type="button" class="btn-big js-back">나가기</button></div>
     </section>
