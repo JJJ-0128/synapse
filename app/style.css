@@ -211,6 +211,11 @@ input, select {
 .smell-row b { font-weight: 700; }
 .smell-row .name { margin-left: auto; text-align: right; }
 .smell-row .tag-demo { margin-left: 6px; }
+.vib-test { display: flex; flex-direction: column; align-items: center; gap: var(--s-xs); margin-top: var(--s-sm); text-align: center; }
+.vib-test p { margin: 0; }
+.vib-test button { white-space: nowrap; }
+.smell-row .icon-btn { margin-left: 2px; }
+.smell-row .name-input { margin-left: auto; width: 9em; min-width: 0; font: inherit; text-align: right; padding: 2px var(--s-xs); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
 .smell-list .empty { text-align: center; padding: var(--s-lg) 0; }
 
 /* 알림 설정 */

@@ -15,9 +15,10 @@ const OUT = 'src/watch/fonts';
 const ICONS = {
   APPLE: 'apple', BABY: 'baby', CLOUD_RAIN: 'cloud-rain', ALERT: 'triangle-alert', WIND: 'wind',
   BT: 'bluetooth', BT_OFF: 'bluetooth-off', BATT_LOW: 'battery-low', BATT_MID: 'battery-medium', BATT_FULL: 'battery-full',
+  WATCH: 'watch',
 };
 const ICON_SMALL = ['WIND', 'BT', 'BT_OFF', 'BATT_LOW', 'BATT_MID', 'BATT_FULL'];
-const ICON_LARGE = ['APPLE', 'BABY', 'CLOUD_RAIN', 'ALERT', 'WIND'];
+const ICON_LARGE = ['APPLE', 'BABY', 'CLOUD_RAIN', 'ALERT', 'WIND', 'WATCH'];
 
 async function download(url, path) {
   if (existsSync(path)) return;

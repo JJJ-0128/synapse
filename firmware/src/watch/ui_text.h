@@ -24,6 +24,10 @@
 #define T_DEMO_DIAPER "아기 기저귀 냄새"
 #define T_DEMO_RAIN "비 냄새"
 
+// Find my watch (app «나의 찾기»): no speaker fitted, so the screen is the signal
+#define T_FIND_TITLE "여기 있어요!"
+#define T_FIND_SUB "화면을 누르면 멈춰요"
+
 // Idle
 #define T_IDLE_OK "공기 상태 정상"
 #define T_GAS_FMT "가스 저항 %.1f kΩ"

@@ -3,7 +3,7 @@
 // Serial prints the same CSV as env:bringup (ms,temp_c,hum_pct,press_hpa,gas_ohm,status).
 // Serial commands (115200, one character):
 //   w = warm-up screen demo (20 s)   i = idle   c = caution card (25%)   d = danger card (55%) - c/d also beep
-//   1..3 = demo cards          a = ack (same as the card button)
+//   1..3 = demo cards          a = ack (same as the card button)   f = find-my-watch screen
 // On the watch: swipe left/right on idle = demo cards; BOOT = next demo card on idle/demo, ack on a detection card.
 // The percentages above are fake test values, not measurements.
 #include <Arduino.h>
@@ -71,8 +71,15 @@ static void onBleDemo(uint8_t scene) {
 }
 
 static void onBleFindMe(bool on) {
-  audio_find(on);
+  audio_find(on);  // silent until a speaker is fitted (config.h)
+  ui_show_find(on);
   Serial.printf("# FIND_ME %s\n", on ? "on" : "off");
+}
+
+static void stopFindOnWatch() {  // touch / BOOT / FIND_MAX_MS on the «여기 있어요!» screen
+  audio_find(false);
+  ui_show_find(false);
+  Serial.println("# FIND_ME stopped on watch");
 }
 
 static ui_level uiLevel(uint8_t st) { return st == ST_DANGER ? UI_DANGER : UI_CAUTION; }
@@ -202,6 +209,7 @@ static void handleSerial() {
     else if (c == 'c') { ui_show_detect(UI_CAUTION, 25); audio_alert(ST_CAUTION, ble_alert_strength()); }
     else if (c == 'd') { ui_show_detect(UI_DANGER, 55); audio_alert(ST_DANGER, ble_alert_strength()); }
     else if (c == 'a') ui_ack();
+    else if (c == 'f') onBleFindMe(true);
     else if (c >= '1' && c < '1' + ui_demo_count()) ui_show_demo(c - '1');
     else {
       Serial.printf("# unknown cmd %c\n", c);
@@ -251,7 +259,8 @@ void setup() {
   }
 
   ui_init();
-  ui_set_ack_cb(audio_stop);  // the card's confirm button / BOOT silences the alert
+  ui_set_ack_cb(audio_stop);
+  ui_set_find_stop_cb(stopFindOnWatch);  // the card's confirm button / BOOT silences the alert
   Serial.printf("# audio ES8311: %s\n", audio_begin() ? "ok" : "FAILED");
   sensorOk = sensor_begin();
   ble_begin({onBleDemo, onBleFindMe});

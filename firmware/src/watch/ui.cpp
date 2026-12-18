@@ -6,6 +6,7 @@
 #include "ui_icons.h"
 #include "ui_text.h"
 #include "ui_theme.h"
+#include "config.h"
 
 LV_FONT_DECLARE(font_kr_22);
 LV_FONT_DECLARE(font_kr_30);
@@ -30,6 +31,11 @@ static lv_obj_t *scrIdle, *idleBt, *idleBatt, *idleClock, *idleGas;
 static lv_obj_t *scrDetect;
 static lv_obj_t *scrCard, *cardBadge, *cardIcon, *cardName, *cardSub;
 static lv_timer_t *detectTimer;
+static lv_obj_t *scrFind;
+static lv_timer_t *findTimer;
+static uint32_t findStart;
+static bool findAlt;
+static void (*findStopCb)();
 static ui_level pendingLevel;
 static int pendingDrop;
 static void (*ackCb)();
@@ -185,9 +191,42 @@ static void showCard(const char *icon, const char *name, const char *sub, bool d
   load(scrCard);
 }
 
+static void cancelFind() {
+  if (findTimer) lv_timer_delete(findTimer);
+  findTimer = nullptr;
+}
+
 static void cancelDetect() {
   if (detectTimer) lv_timer_delete(detectTimer);
   detectTimer = nullptr;
+  cancelFind();  // every screen change away from «여기 있어요!» ends its blinking
+}
+
+static void findStop() {
+  if (findStopCb) findStopCb();
+  else ui_show_find(false);
+}
+static void findTouched(lv_event_t *) { findStop(); }
+
+static void findBlink(lv_timer_t *) {
+  if (lv_tick_elaps(findStart) >= FIND_MAX_MS) { findStop(); return; }  // same limit as the find sound
+  findAlt = !findAlt;
+  if (findAlt) setGradient(scrFind, GRAD_BLUE_TOP, GRAD_BLUE_BOTTOM);
+  else setGradient(scrFind, GRAD_TEAL_TOP, GRAD_TEAL_BOTTOM);
+}
+
+static void buildFind() {
+  scrFind = makeScreen();
+  setGradient(scrFind, GRAD_TEAL_TOP, GRAD_TEAL_BOTTOM);
+  lv_obj_add_flag(scrFind, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(scrFind, findTouched, LV_EVENT_CLICKED, NULL);
+  lv_obj_t *ic = makeLabel(scrFind, &font_icon_140, ICON_WATCH);
+  lv_obj_align(ic, LV_ALIGN_CENTER, 0, -70);
+  lv_obj_t *t = makeLabel(scrFind, &font_kr_36, T_FIND_TITLE);
+  lv_obj_align(t, LV_ALIGN_CENTER, 0, 70);
+  lv_obj_t *s = makeLabel(scrFind, &font_kr_22, T_FIND_SUB);
+  lv_obj_set_style_text_opa(s, LV_OPA_80, 0);
+  lv_obj_align(s, LV_ALIGN_CENTER, 0, 125);
 }
 
 static void detectDone(lv_timer_t *) {
@@ -204,6 +243,7 @@ void ui_init() {
   buildIdle();
   buildDetect();
   buildCard();
+  buildFind();
 }
 
 void ui_show_warmup(uint8_t pct, uint16_t minLeft) {
@@ -267,11 +307,29 @@ void ui_ack() {
 
 void ui_button() {
   lv_obj_t *s = lv_screen_active();
-  if (s == scrIdle || (s == scrCard && demoIdx >= 0)) stepDemo(1);
+  if (s == scrFind) findStop();
+  else if (s == scrIdle || (s == scrCard && demoIdx >= 0)) stepDemo(1);
   else if (s == scrCard) ui_ack();
 }
 
 void ui_set_ack_cb(void (*cb)()) { ackCb = cb; }
+
+void ui_show_find(bool on) {
+  if (!on) {
+    cancelFind();
+    if (lv_screen_active() == scrFind) ui_show_idle();
+    return;
+  }
+  cancelDetect();
+  demoIdx = -1;
+  findAlt = false;
+  setGradient(scrFind, GRAD_TEAL_TOP, GRAD_TEAL_BOTTOM);
+  findStart = lv_tick_get();
+  findTimer = lv_timer_create(findBlink, UI_FIND_BLINK_MS, NULL);
+  load(scrFind);
+}
+
+void ui_set_find_stop_cb(void (*cb)()) { findStopCb = cb; }
 
 bool ui_on_rest_screen() {
   lv_obj_t *s = lv_screen_active();

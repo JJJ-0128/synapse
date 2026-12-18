@@ -301,47 +301,107 @@ function smellNames() {
   return [...m].map(([name, v]) => ({ name, demo: v.demo, level: saved[name] ?? v.level }))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 }
-let smellDraft = {};
+// Draft rows: level and name edits wait for 저장. `orig` is the name in storage (event labels + levels),
+// `name` the edited one. Demo smells are the watch's fixed scenes and cannot be renamed.
+let smellRows = [];
+let smellEditing = null; // orig of the row whose name is being edited
+function syncSmellRows() {
+  for (const s of smellNames()) if (!smellRows.some((r) => r.orig === s.name)) smellRows.push({ orig: s.name, name: s.name, level: s.level, demo: s.demo });
+}
 function openSmells() {
-  smellDraft = Object.fromEntries(smellNames().map((s) => [s.name, s.level]));
+  smellRows = [];
+  smellEditing = null;
+  syncSmellRows();
   $('smell-msg').textContent = '';
   renderSmells();
 }
+function smellDirty() { $('smell-msg').textContent = '저장하지 않은 변경이 있습니다'; }
 function renderSmells() {
   const q = params.get('sq') ?? '';
   const lv = params.get('slv') ?? '';
-  const all = smellNames();
-  for (const s of all) if (!(s.name in smellDraft)) smellDraft[s.name] = s.level;
+  syncSmellRows(); // labels added elsewhere while the page is open
+  const all = [...smellRows].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const ql = q.trim().toLowerCase();
-  const rows = all.filter((s) => (!ql || s.name.toLowerCase().includes(ql)) && (!lv || String(smellDraft[s.name]) === lv));
+  const rows = all.filter((s) => s.orig === smellEditing || ((!ql || s.name.toLowerCase().includes(ql)) && (!lv || String(s.level) === lv)));
   const filtered = !!(q || lv);
   if (document.activeElement !== $('smell-q')) $('smell-q').value = q;
   $('smell-lv').value = lv;
   $('smell-reset').hidden = !filtered;
   $('smell-count').textContent = filtered ? `${rows.length} / 전체 ${all.length}개` : `${all.length}개`;
   const opt = (n, cur) => `<option value="${n}" ${cur === n ? 'selected' : ''}>${esc(STATE_LABEL[n])}</option>`;
+  const nameCell = (s) => {
+    if (s.orig === smellEditing) {
+      return `<input class="name-input" data-orig="${esc(s.orig)}" value="${esc(s.name)}" maxlength="40" aria-label="${esc(s.name)} 새 이름" enterkeyhint="done">`;
+    }
+    const renamed = s.name !== s.orig ? ` <span class="muted small">(${esc(s.orig)})</span>` : '';
+    const edit = s.demo ? '<span class="tag-demo">시연</span>'
+      : `<button type="button" class="icon-btn js-rename" data-orig="${esc(s.orig)}" aria-label="${esc(s.name)} 이름 바꾸기" title="이름 바꾸기">${icon('pencil')}</button>`;
+    return `<span class="name">${esc(s.name)}${renamed}</span>${edit}`;
+  };
   $('smell-list').innerHTML = rows.length
     ? rows.map((s) => `<li class="smell-row"><b>위험 등급</b>
-        <select class="bare-select" data-name="${esc(s.name)}" aria-label="${esc(s.name)} 위험 등급">${[1, 2, 3].map((n) => opt(n, smellDraft[s.name])).join('')}</select>
-        <span class="name">${esc(s.name)}${s.demo ? '<span class="tag-demo">시연</span>' : ''}</span></li>`).join('')
+        <select class="bare-select" data-orig="${esc(s.orig)}" aria-label="${esc(s.name)} 위험 등급">${[1, 2, 3].map((n) => opt(n, s.level)).join('')}</select>
+        ${nameCell(s)}</li>`).join('')
     : `<li class="empty muted">${filtered ? '조건에 맞는 냄새가 없습니다' : '저장된 냄새가 없습니다. 상세 정보에서 라벨을 붙이면 여기에 나옵니다.'}</li>`;
+  const input = $('smell-list').querySelector('.name-input');
+  if (input && document.activeElement !== input) { input.focus(); input.select(); }
+}
+const rowOf = (orig) => smellRows.find((r) => r.orig === orig);
+function finishRename(input, keep) {
+  const row = rowOf(input.dataset.orig);
+  smellEditing = null;
+  if (row && keep) {
+    const v = input.value.trim();
+    if (!v) $('smell-msg').textContent = '이름을 비울 수 없습니다';
+    else if (smellRows.some((r) => r !== row && r.name === v)) $('smell-msg').textContent = `«${v}» 은(는) 이미 있는 이름입니다`;
+    else if (v !== row.name) { row.name = v; smellDirty(); }
+  }
+  renderSmells();
 }
 $('smell-list').addEventListener('change', (e) => {
-  const sel = e.target.closest('select[data-name]');
+  const sel = e.target.closest('select[data-orig]');
   if (!sel) return;
-  smellDraft[sel.dataset.name] = Number(sel.value);
-  $('smell-msg').textContent = '저장하지 않은 변경이 있습니다';
+  rowOf(sel.dataset.orig).level = Number(sel.value);
+  smellDirty();
   if (params.get('slv')) renderSmells();
+});
+$('smell-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.js-rename');
+  if (!b) return;
+  smellEditing = b.dataset.orig;
+  renderSmells();
+});
+$('smell-list').addEventListener('keydown', (e) => {
+  if (!e.target.matches('.name-input')) return;
+  if (e.key === 'Enter') { e.preventDefault(); finishRename(e.target, true); }
+  else if (e.key === 'Escape') finishRename(e.target, false);
+});
+$('smell-list').addEventListener('focusout', (e) => {
+  // only the input being edited: a removed one can report focusout late, after another row's edit began
+  if (e.target.matches('.name-input') && e.target.isConnected && e.target.dataset.orig === smellEditing) finishRename(e.target, true);
 });
 $('smell-q').addEventListener('input', () => { setParams({ sq: $('smell-q').value }); renderSmells(); });
 $('smell-lv').addEventListener('change', () => { setParams({ slv: $('smell-lv').value }); renderSmells(); });
 $('smell-reset').addEventListener('click', (e) => { e.preventDefault(); setParams({ sq: '', slv: '' }); renderSmells(); });
-$('smell-save').addEventListener('click', () => {
+$('smell-save').addEventListener('click', async () => {
+  const input = $('smell-list').querySelector('.name-input');
+  if (input) finishRename(input, true);
+  $('smell-save').disabled = true;
   try {
-    localStorage.setItem(SMELL_LEVELS_KEY, JSON.stringify(smellDraft));
-    $('smell-msg').textContent = '저장했습니다';
+    // Renames: every event labelled with the old name gets the new one (labels are the source of the list).
+    const renames = new Map(smellRows.filter((r) => r.name !== r.orig).map((r) => [r.orig, r.name]));
+    let moved = 0;
+    for (const ev of events) {
+      if (ev.label && renames.has(ev.label)) { ev.label = renames.get(ev.label); await store.save(ev); moved++; }
+    }
+    localStorage.setItem(SMELL_LEVELS_KEY, JSON.stringify(Object.fromEntries(smellRows.map((r) => [r.name, r.level]))));
+    for (const r of smellRows) r.orig = r.name;
+    await reload();
+    $('smell-msg').textContent = renames.size ? `저장했습니다 · 이름 ${renames.size}개 변경${moved ? `, 기록 ${moved}건 라벨 갱신` : ''}` : '저장했습니다';
   } catch (err) {
     $('smell-msg').textContent = `저장 실패: ${err.message}`;
+  } finally {
+    $('smell-save').disabled = false;
   }
 });
 
@@ -350,6 +410,7 @@ const fmtPct = (v) => String(Math.round(v * 10) / 10);
 let cfgNow = null;
 async function openSettings() {
   $('cfg-msg').textContent = '';
+  $('vib-msg').textContent = '';
   cfgNow = null;
   let err = '';
   $('cfg-state').textContent = '워치 설정을 읽는 중…';
@@ -376,6 +437,20 @@ function showSens() {
   $('sens-now').textContent = `가스 저항이 기준선보다 ${fmtPct(v)}% 떨어지면 주의, ${fmtPct(v * 2)}% 면 위험${off}`;
 }
 $('sens-steps').addEventListener('change', showSens);
+// 진동 시험: the same call a live event makes, but from a tap, so Chrome's user-activation rule and a
+// hidden page are ruled out. If this does not buzz either, the phone itself is muting web vibration
+// (Chrome on Android skips navigator.vibrate while the ringer is on 무음; some phones also tie it to
+// the touch/notification vibration strength).
+function tryVibrate(n) {
+  const pattern = VIBRATE_PATTERNS[n - 1];
+  if (!('vibrate' in navigator)) return '이 브라우저는 진동(navigator.vibrate)을 지원하지 않습니다';
+  if (!navigator.vibrate(pattern)) return 'Chrome 이 진동을 막았습니다(화면을 한 번 누른 뒤 다시 시도)';
+  return `강도 ${n} 진동을 보냈습니다. 안 느껴지면 무음 모드·진동 세기 설정을 확인하세요`;
+}
+const pickedStrength = () => Number(document.querySelector('input[name="strength"]:checked')?.value)
+  || Number(localStorage.getItem(ALERT_STRENGTH_KEY)) || DEFAULT_ALERT_STRENGTH;
+$('strength-opts').addEventListener('change', () => { $('vib-msg').textContent = tryVibrate(pickedStrength()); });
+$('vib-test').addEventListener('click', () => { $('vib-msg').textContent = tryVibrate(pickedStrength()); });
 $('sens-help').textContent = '알림 민감도입니다. 오른쪽(100%)으로 갈수록 작은 변화에도 알립니다. 단계별 값은 임시값이며, 측정을 마치면 확정합니다.';
 $('sens-help-btn').addEventListener('click', () => {
   const show = $('sens-help').hidden;
@@ -500,7 +575,7 @@ async function onEvent(ev, isNew) {
   // Vibrate once, when a live (not replayed) event first arrives, with the 알림 강도 pattern.
   // Location: step 5 (Kakao).
   const fresh = isNew && !ev.replay;
-  if (fresh && navigator.vibrate) navigator.vibrate(vibratePattern());
+  if (fresh && navigator.vibrate && !navigator.vibrate(vibratePattern())) note('Chrome 이 진동을 막았습니다 — 알림 설정의 «진동 시험» 으로 확인하세요');
   await reload();
   if (fresh) openPage('recent');
 }

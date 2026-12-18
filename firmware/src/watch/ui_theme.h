@@ -25,3 +25,4 @@
 #define UI_BTN_H 66
 #define UI_BTN_RADIUS 12
 #define UI_DETECT_SPLASH_MS 1500
+#define UI_FIND_BLINK_MS 500  // find screen alternates teal / blue so it catches the eye

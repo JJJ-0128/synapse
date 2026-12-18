@@ -20,3 +20,7 @@ void ui_button();
 void ui_set_ack_cb(void (*cb)());
 // true on the warm-up or idle screen (nothing the user opened or must acknowledge)
 bool ui_on_rest_screen();
+// FIND_ME: blinking «여기 있어요!» screen. Touch, BOOT or FIND_MAX_MS call the stop callback;
+// ui_show_find(false) leaves the screen (back to idle) if it is still showing.
+void ui_show_find(bool on);
+void ui_set_find_stop_cb(void (*cb)());
