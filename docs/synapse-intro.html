@@ -1,0 +1,1881 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synapse — 후각 보조 웨어러블 프로젝트 소개</title>
+<!-- Lucide "wind" 파비콘 (app/index.html 동일 아이콘, base64 인라인) -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNSIgZmlsbD0iIzI0NTRENiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNCkgc2NhbGUoMC42NjY3KSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEyLjggMTkuNkEyIDIgMCAxIDAgMTQgMTZIMiIvPjxwYXRoIGQ9Ik0xNy41IDhhMi41IDIuNSAwIDEgMSAyIDRIMiIvPjxwYXRoIGQ9Ik05LjggNC40QTIgMiAwIDEgMSAxMSA4SDIiLz48L2c+PC9zdmc+Cg==">
+<script>
+/* 첫 페인트 전 저장된 테마 적용 (기본값 다크, 전역 DESIGN.md 준수) */
+(function(){
+  try {
+    var saved = localStorage.getItem("synapse-intro-theme");
+    document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+  } catch (e) {
+    document.documentElement.dataset.theme = "dark";
+  }
+})();
+</script>
+<style>
+/* 전역 DESIGN.md 토큰 정의 */
+:root {
+  --canvas: #F7F8FA;
+  --surface: #FFFFFF;
+  --text: #17202A;
+  --muted: #5F6B7A;
+  --border: #D8DEE8;
+  --primary: #2454D6;
+  --primary-hover: #1B43AD;
+  --primary-soft: #E8EEFF;
+  --success: #12733E;
+  --success-soft: rgba(18,115,62,0.12);
+  --warning: #8A5300;
+  --warning-soft: rgba(138,83,0,0.12);
+  --danger: #C9342F;
+  --danger-soft: rgba(201,52,47,0.12);
+  --shadow-raised: 0 1px 3px rgba(23,32,42,0.08), 0 1px 2px rgba(23,32,42,0.04);
+  --shadow-overlay: 0 4px 12px rgba(23,32,42,0.10), 0 2px 4px rgba(23,32,42,0.06);
+  --font: Inter, Pretendard, "Malgun Gothic", system-ui, sans-serif;
+}
+:root[data-theme="dark"] {
+  --canvas: #10151C;
+  --surface: #1A2029;
+  --text: #E6EAF0;
+  --muted: #9AA6B4;
+  --border: #2A323D;
+  --primary: #5B82E8;
+  --primary-hover: #7396EE;
+  --primary-soft: #22304F;
+  --success: #2FA968;
+  --success-soft: rgba(47,169,104,0.16);
+  --warning: #C79A3A;
+  --warning-soft: rgba(199,154,58,0.18);
+  --danger: #E4655F;
+  --danger-soft: rgba(228,101,95,0.16);
+  --shadow-raised: 0 1px 3px rgba(0,0,0,0.32), 0 1px 2px rgba(0,0,0,0.2);
+  --shadow-overlay: 0 4px 12px rgba(0,0,0,0.38), 0 2px 4px rgba(0,0,0,0.24);
+}
+* { box-sizing: border-box; letter-spacing: 0px; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--canvas); color: var(--text);
+  font-family: var(--font); font-size: 16px; line-height: 1.55;
+  overflow-x: hidden;
+}
+button, input, select { font-family: inherit; }
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: Consolas, ui-monospace, monospace; font-size: 0.85em;
+  background: var(--canvas); border: 1px solid var(--border);
+  padding: 1px 5px; border-radius: 4px;
+}
+
+/* 최상단 진행 바 */
+#edu-progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 14.28%;
+  background: var(--primary); z-index: 100;
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+/* 상단 바 */
+.topbar {
+  max-width: 1280px; margin: 0 auto; padding: 14px 28px 0;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap;
+}
+.eyebrow { font-size: 0.875rem; font-weight: 600; color: var(--primary); }
+.controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nav-pills { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pill-btn, .ctrl-btn {
+  height: 34px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+  font-size: 0.8rem; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.ctrl-btn { color: var(--text); }
+.pill-btn:hover, .ctrl-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.pill-btn.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.ctrl-btn:disabled { opacity: 0.4; cursor: default; }
+.btn-primary {
+  height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--primary);
+  background: var(--primary); color: #FFFFFF; font-size: 0.84rem; font-weight: 600;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #FFFFFF; text-decoration: none; }
+.slide-num {
+  font-size: 0.875rem; color: var(--muted); font-weight: 600;
+  padding: 0 4px; font-variant-numeric: tabular-nums;
+}
+.icon-svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none;
+}
+
+/* 슬라이드 본문 */
+.deck { max-width: 1280px; margin: 0 auto; padding: 16px 28px 56px; }
+.slide { display: none; animation: slideEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.slide.active { display: block; }
+@keyframes slideEnter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+h1 { margin: 0 0 6px; font-size: 1.85rem; font-weight: 700; line-height: 1.25; }
+.subtitle { margin: 0 0 16px; font-size: 0.96rem; color: var(--muted); }
+
+/* 공통 레이아웃 */
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 14px; }
+.panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow-raised); min-width: 0;
+}
+.panel.accent { border-color: var(--primary); }
+.panel h2 { margin: 0 0 8px; font-size: 1.06rem; font-weight: 650; }
+.panel h3 { margin: 0 0 6px; font-size: 0.95rem; font-weight: 650; }
+.panel p { margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); }
+.panel ul { margin: 0; padding-left: 18px; font-size: 0.87rem; }
+.panel li { margin-bottom: 5px; }
+.panel li:last-child { margin-bottom: 0; }
+
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 13px 15px; box-shadow: var(--shadow-raised); min-width: 0;
+}
+.stat-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.stat-value { font-size: 1.24rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.stat-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 4px; font-size: 0.76rem; font-weight: 600;
+  background: var(--primary-soft); color: var(--primary);
+}
+.badge.ok { background: var(--success-soft); color: var(--success); }
+.badge.warn { background: var(--warning-soft); color: var(--warning); }
+.badge.danger { background: var(--danger-soft); color: var(--danger); }
+
+.takeaway {
+  background: var(--primary-soft); border-left: 4px solid var(--primary);
+  border-radius: 8px; padding: 11px 16px; font-size: 0.9rem; font-weight: 600;
+}
+
+/* 표 */
+.tbl-wrap { overflow-x: auto; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+table.tbl { width: 100%; border-collapse: collapse; background: var(--surface); }
+table.tbl th, table.tbl td {
+  padding: 9px 12px; border-bottom: 1px solid var(--border);
+  text-align: left; font-size: 0.84rem; vertical-align: middle;
+}
+table.tbl th { background: var(--canvas); color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.tbl tr.hi td { background: var(--primary-soft); font-weight: 600; }
+table.tbl tr:last-child td { border-bottom: none; }
+
+/* ===== Slide 1: 히어로 & 워치 미니 프리뷰 ===== */
+.hero-box {
+  display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center;
+  margin-bottom: 14px;
+}
+.watch-mini-stage {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 14px 18px; background: var(--canvas); border: 1px solid var(--border); border-radius: 12px;
+}
+.watch-bezel {
+  background: #14171C; border: 3px solid #303744; border-radius: 26px;
+  padding: 10px; box-shadow: var(--shadow-overlay); position: relative;
+}
+.watch-bezel::after {
+  content: ""; position: absolute; right: -6px; top: 56px;
+  width: 4px; height: 28px; border-radius: 2px; background: #4B5565;
+}
+.watch-screen {
+  width: 200px; height: 245px; border-radius: 18px; overflow: hidden;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #FFFFFF; user-select: none; transition: background 280ms ease;
+  font-family: Pretendard, "Noto Sans KR", var(--font);
+}
+.seg-group { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); flex-wrap: wrap; }
+.seg-btn {
+  height: 32px; padding: 0 10px; border: none; background: transparent;
+  color: var(--muted); font-size: 0.78rem; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.seg-btn.active { background: var(--primary); color: #FFFFFF; }
+.seg-btn:hover:not(.active) { color: var(--text); }
+
+/* 워치 상태별 모션 */
+@keyframes ringSpin { to { transform: rotate(360deg); } }
+@keyframes alertPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.w-spin { animation: ringSpin 1.3s linear infinite; transform-origin: center; }
+.w-pulse { animation: alertPulse 1.1s ease-in-out infinite; }
+
+/* ===== Slide 2 & Slide 6: SVG 워크플로우 플레이어 ===== */
+.player-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 10px;
+}
+.player-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.stepbar {
+  display: flex; align-items: center; gap: 12px; min-height: 44px;
+  padding: 8px 14px; border-radius: 8px; background: var(--primary-soft);
+  margin-bottom: 12px; font-size: 0.86rem;
+}
+.stepbar .no { font-weight: 700; color: var(--primary); white-space: nowrap; }
+.stepbar .dots { margin-left: auto; display: flex; gap: 4px; flex: none; }
+.stepbar .dots span { width: 14px; height: 4px; border-radius: 2px; background: var(--border); transition: background 0.2s; }
+.stepbar .dots span.on { background: var(--primary); }
+
+.svg-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px; overflow-x: auto; margin-bottom: 14px;
+  box-shadow: var(--shadow-raised);
+}
+.svg-box svg { display: block; width: 100%; min-width: 880px; height: auto; }
+
+/* /artifact-diagramming SVG 토큰 클래스 */
+.wf-zone { fill: var(--canvas); stroke: var(--border); stroke-width: 1.25; }
+.wf-head { fill: var(--surface); stroke: var(--border); stroke-width: 1.25; }
+.wf-znum { font: 700 11px var(--font); fill: var(--primary); }
+.wf-ztit { font: 700 13px var(--font); fill: var(--text); }
+.wf-node { cursor: pointer; }
+.wf-node rect { fill: var(--surface); stroke: var(--border); stroke-width: 1.4; transition: stroke 0.22s, fill 0.22s, opacity 0.22s; }
+.wf-node .t { font: 600 12.5px var(--font); fill: var(--text); text-anchor: middle; }
+.wf-node .s { font: 400 10.5px var(--font); fill: var(--muted); text-anchor: middle; }
+.wf-node .b { font: 700 10px var(--font); fill: var(--primary); text-anchor: middle; }
+.wf-node.ok rect { stroke: var(--success); }
+.wf-node.ok .b { fill: var(--success); }
+.wf-node.warn rect { stroke: var(--warning); }
+.wf-node.warn .b { fill: var(--warning); }
+.wf-edge { fill: none; stroke: var(--muted); stroke-width: 1.5; transition: opacity 0.22s, stroke 0.22s; }
+.wf-edge.p { stroke: var(--primary); stroke-width: 1.8; }
+.wf-edge.ok { stroke: var(--success); stroke-width: 1.8; }
+.wf-edge.fb { stroke: var(--warning); stroke-width: 1.6; stroke-dasharray: 6 4; animation: wfDash 1.5s linear infinite; }
+.wf-edge.flow { stroke-dasharray: 7 5; animation: wfDash 1.1s linear infinite; }
+@keyframes wfDash { to { stroke-dashoffset: -24; } }
+.wf-lbl-bg { fill: var(--surface); stroke: var(--border); stroke-width: 0.8; }
+.wf-lbl { font: 600 10.5px var(--font); fill: var(--muted); text-anchor: middle; }
+.wf-lbl.fb { fill: var(--warning); }
+
+.wf-playing .wf-node, .wf-playing .wf-edge, .wf-playing .wf-lbl-g { opacity: 0.2; }
+.wf-playing .wf-node.on, .wf-playing .wf-edge.on, .wf-playing .wf-lbl-g.on { opacity: 1; }
+.wf-playing .wf-node.on rect { fill: var(--primary-soft); stroke: var(--primary); stroke-width: 2.2; }
+.wf-playing .wf-edge.on { stroke: var(--primary); stroke-width: 2.4; stroke-dasharray: 7 5; animation: wfDash 0.9s linear infinite; }
+
+/* ===== Slide 3: 실제 GUI 양방향 시뮬레이터 ===== */
+.gui-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.gui-stage {
+  display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start;
+  margin-bottom: 12px;
+}
+.watch-dev-card {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.watch-screen.lg { width: 246px; height: 301px; border-radius: 22px; }
+.watch-btn-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+
+/* 폰 프레임 & 실제 Synapse PWA 디자인 토큰 스코핑 (.syn-phone 내부만) */
+.phone-wrap {
+  display: grid; grid-template-columns: 332px 1fr; gap: 16px; align-items: stretch;
+}
+.phone-bezel {
+  width: 332px; height: 616px; background: #14171C; border: 3px solid #303744;
+  border-radius: 34px; padding: 10px; box-shadow: var(--shadow-overlay);
+  display: flex; flex-direction: column; margin: 0 auto;
+}
+.syn-phone {
+  --accent: #00E0D5; --on-accent: #141A19;
+  --accent-soft: rgba(0, 224, 213, 0.2);
+  --accent-half: rgba(0, 224, 213, 0.5);
+  --accent-pick: #6FE9E9;
+  --p-surface: #FFFFFF; --ghost: rgba(255, 255, 255, 0.4); --chart: #EFEFEF;
+  --scrim: rgba(40, 92, 108, 0.72);
+  --p-text: #141A19; --on-grad: #FFFFFF; --p-muted: #7A7A7A; --ghost-text: rgba(0, 0, 0, 0.55); --p-border: #D8DEE8;
+  --ring-disc: rgba(255, 255, 255, 0.22); --ring-knob: #6CC7B3;
+  --caution: #D7993D; --on-caution: #000000; --p-danger: #EA3524; --on-danger: #FFFFFF;
+  flex: 1; min-height: 0; border-radius: 24px; overflow: hidden; position: relative;
+  background: var(--p-surface); color: var(--p-text);
+  font-family: Pretendard, "Noto Sans KR", var(--font); font-size: 13px; line-height: 1.45;
+  display: flex; flex-direction: column; word-break: keep-all;
+}
+.syn-phone.is-home {
+  background: var(--accent) url("data:image/png;base64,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") center / cover no-repeat;
+}
+.syn-statusbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 16px 2px; font-size: 11px; font-weight: 700;
+  color: var(--p-text); flex: none;
+}
+.syn-phone.is-home .syn-statusbar { color: #FFFFFF; }
+.syn-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 20px 18px; }
+.syn-top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+.syn-logo { font-size: 20px; font-weight: 900; margin: 0; color: #FFFFFF; line-height: 1.15; }
+.syn-logo.accent { color: var(--accent); }
+.syn-conn { margin: 4px 0 0; font-size: 10.5px; color: #FFFFFF; font-weight: 500; }
+.syn-chip {
+  background: rgba(255,255,255,0.25); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.6);
+  border-radius: 999px; padding: 4px 9px; font-size: 10.5px; font-weight: 600; cursor: pointer; flex: none;
+}
+.syn-ring { position: relative; width: 132px; height: 132px; margin: 18px auto 20px; }
+.syn-ring svg { width: 100%; height: 100%; display: block; }
+.syn-ring-arc {
+  fill: none; stroke: #FFFFFF; stroke-width: 7.5; stroke-linecap: round;
+  transform: scaleX(-1) rotate(-90deg); transform-origin: 87px 87px; transition: stroke-dashoffset 0.4s;
+}
+.syn-ring-val {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #FFFFFF; font-size: 18px; font-weight: 700;
+}
+.syn-quick {
+  display: flex; justify-content: space-around; background: #FFFFFF; border-radius: 14px;
+  box-shadow: 0 0 7px rgba(0,0,0,0.22); padding: 9px 6px; margin-bottom: 18px;
+}
+.syn-quick button {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: none; border: 0; padding: 2px 4px; font-size: 10.5px; font-weight: 600;
+  color: var(--p-text); cursor: pointer;
+}
+.syn-quick button:hover { color: #009B93; }
+.syn-quick button svg { width: 19px; height: 19px; }
+.syn-sec-tit { margin: 0 0 10px; color: #FFFFFF; font-size: 13px; font-weight: 700; }
+.syn-hscroll { display: flex; gap: 9px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.syn-card {
+  flex: 0 0 118px; height: 148px; border: 0; border-radius: 8px; padding: 16px 8px 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  background: var(--ghost); color: var(--ghost-text); cursor: pointer;
+  box-shadow: 0 0 6px rgba(0,0,0,0.2); font-size: 11px;
+}
+.syn-card.first { background: #FFFFFF; color: var(--p-text); }
+.syn-card-tit { font-size: 12px; font-weight: 700; text-align: center; }
+.syn-lv { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+.syn-lv.lv1 { background: var(--accent-pick); color: var(--on-accent); }
+.syn-lv.lv2 { background: var(--caution); color: var(--on-caution); }
+.syn-lv.lv3 { background: var(--p-danger); color: var(--on-danger); }
+.syn-tag-demo { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 700; background: var(--p-text); color: #FFFFFF; }
+
+.syn-ptitle { margin: 10px 0 0; text-align: center; font-size: 19px; font-weight: 700; color: var(--p-text); }
+.syn-psub { margin: 4px 0 16px; text-align: center; font-size: 11px; color: var(--p-muted); }
+.syn-btn-big {
+  height: 44px; width: 100%; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent);
+  font-size: 13.5px; font-weight: 700; cursor: pointer; box-shadow: 0 0 2px rgba(0,0,0,0.25);
+}
+.syn-btn-sm {
+  height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent);
+  font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.syn-actions { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+.syn-actions.two .syn-btn-big { max-width: 125px; }
+.syn-log-item {
+  display: block; width: 100%; text-align: left; border: 0; border-radius: 12px;
+  background: var(--accent-soft); padding: 10px 12px; margin-bottom: 6px; cursor: pointer; color: var(--p-text);
+  font-size: 11px;
+}
+.syn-hl { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2.5px; }
+.syn-pill {
+  display: inline-block; min-width: 74px; text-align: center; padding: 4px 10px; border-radius: 14px;
+  background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700;
+}
+.syn-kv { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 12px; }
+.syn-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.syn-tile {
+  min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.syn-smell-row {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px;
+  background: var(--accent-half); margin-bottom: 5px; font-size: 11.5px;
+}
+.syn-opt {
+  display: block; width: 100%; height: 34px; border-radius: 12px; border: 1px solid #E2E8F0;
+  background: #FFFFFF; font-size: 12px; font-weight: 600; cursor: pointer; margin-bottom: 5px; color: var(--p-text);
+}
+.syn-opt.on { background: var(--accent-pick); border-color: var(--accent); }
+.syn-steps { display: flex; justify-content: space-between; margin: 8px 0; gap: 4px; }
+.syn-step-btn {
+  flex: 1; height: 28px; border-radius: 6px; border: 1px solid var(--p-text); background: #FFFFFF;
+  color: var(--p-text); font-size: 10.5px; font-weight: 700; cursor: pointer;
+}
+.syn-step-btn.on { background: var(--accent-pick); }
+.syn-overlay {
+  position: absolute; inset: 0; background: var(--scrim); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+}
+.syn-modal {
+  width: 100%; max-height: 90%; overflow: auto; background: #FFFFFF; color: var(--p-text);
+  border-radius: 16px; padding: 18px 16px; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+}
+@keyframes bellShake { 0%,100% { transform: rotate(0); } 25% { transform: rotate(12deg); } 75% { transform: rotate(-12deg); } }
+.syn-bell-anim { animation: bellShake 0.45s ease-in-out infinite; color: var(--p-text); }
+
+/* BLE 패킷 로그 & 우측 설명 패널 */
+.ble-log-box {
+  background: var(--canvas); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+}
+.ble-log-feed {
+  font-family: Consolas, ui-monospace, monospace; font-size: 0.78rem;
+  display: flex; flex-direction: column; gap: 5px; max-height: 330px; overflow-y: auto;
+}
+.ble-pkt {
+  padding: 6px 8px; border-radius: 6px; background: var(--surface);
+  border-left: 3px solid var(--primary); line-height: 1.35;
+}
+.ble-pkt.ev { border-left-color: var(--danger); }
+.ble-pkt.ctrl { border-left-color: var(--success); }
+
+/* ===== Slide 4: 실측 차트 ===== */
+.chart-wrap {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow-raised);
+  margin-bottom: 14px;
+}
+.chart-wrap svg { width: 100%; height: auto; display: block; }
+
+@media (max-width: 1100px) {
+  .gui-stage { grid-template-columns: 1fr; }
+  .phone-wrap { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3 { grid-template-columns: 1fr; }
+  .hero-box { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .topbar, .deck { padding-left: 14px; padding-right: 14px; }
+  .grid-4, .grid-2 { grid-template-columns: 1fr; }
+  .phone-bezel { width: 100%; max-width: 332px; height: 590px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media print {
+  #edu-progress, .controls, .player-btns, .gui-toolbar, .watch-btn-row, .seg-group { display: none !important; }
+  .slide { display: block !important; page-break-after: always; }
+}
+</style>
+</head>
+<body>
+<div id="edu-progress" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="eyebrow" id="slide-eyebrow">01 · Synapse 개요 &amp; 핵심 설계</div>
+  <div class="controls">
+    <nav class="nav-pills" id="nav-pills" aria-label="슬라이드 바로가기"></nav>
+    <button type="button" class="ctrl-btn" id="prev" aria-label="이전 슬라이드">
+      <svg class="icon-svg" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <span class="slide-num" id="slide-num">01 / 07</span>
+    <button type="button" class="ctrl-btn" id="next" aria-label="다음 슬라이드">
+      <svg class="icon-svg" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+    <button type="button" class="ctrl-btn" id="theme-toggle" aria-label="화면 테마 전환">
+      <svg class="icon-svg" id="theme-icon" viewBox="0 0 24 24"></svg>
+    </button>
+  </div>
+</header>
+
+<main class="deck">
+
+  <!-- ==================== SLIDE 1: 개요 ==================== -->
+  <section class="slide active" data-eyebrow="01 · Synapse 개요 &amp; 핵심 설계" data-pill="01 개요">
+    <h1>Synapse — 후각 이상자를 위한 냄새 감지 웨어러블</h1>
+    <p class="subtitle">손목 워치(ESP32-S3 + BME690)가 공기 중 휘발성 물질 변화를 상시 측정하고, 이상 시 워치 화면과 Android PWA(폰 진동)로 즉시 알립니다.</p>
+
+    <div class="panel accent hero-box">
+      <div class="watch-mini-stage">
+        <div class="watch-bezel">
+          <div class="watch-screen" id="hero-watch"></div>
+        </div>
+        <div class="seg-group" id="hero-watch-tabs">
+          <button type="button" class="seg-btn active" data-hw="warm">예열 링</button>
+          <button type="button" class="seg-btn" data-hw="idle">대기</button>
+          <button type="button" class="seg-btn" data-hw="detect">스플래시</button>
+          <button type="button" class="seg-btn" data-hw="danger">위험 카드</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <span class="badge ok">1단계: 실기기 에탄올 위험 감지 통과</span>
+          <span class="badge">GitHub Pages PWA 배포 완료</span>
+          <span class="badge warn">2단계: 라벨 데이터 기반 TinyML 로드맵</span>
+        </div>
+        <h2>1단계 졸업과제 핵심 설계 3원칙 (grill 2026-12-14 확정)</h2>
+        <ul>
+          <li><strong>워치 단독 판정:</strong> 스마트폰 연결이 끊겨도 워치 내부 알고리즘(<code>detect.cpp</code>)이 혼자 예열·기준선·화면 경고를 수행합니다.</li>
+          <li><strong>표시의 정직성:</strong> 학습 전 BME690은 가스 종류·ppm을 알 수 없으므로 실감지 화면에는 <code>새로운 냄새 + 위험도 + 하락률(%)</code>만 표시하고, 가스 이름은 <strong>시연 모드</strong>에만 띄웁니다.</li>
+          <li><strong>무손실 오프라인 동기화:</strong> 워치가 <code>(store_id, seq)</code> 키로 이벤트를 보관하고, 앱 재연결 시 빈틈 재요청으로 누락·중복 0건 동기화를 보장합니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="stat-card">
+        <div class="stat-label">센서 측정 주기 &amp; 반응</div>
+        <div class="stat-value">3초 · 3초 내 반응</div>
+        <div class="stat-sub">BME690 I2C 0x76 · 히터 300℃/100ms</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">에탄올 실측 하락률</div>
+        <div class="stat-value">-90.5% (5,685 Ω)</div>
+        <div class="stat-sub">기준 60.1kΩ → 하한 · 783초 자가 회복</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">BLE 패킷 설계 (v1)</div>
+        <div class="stat-value">Notify ≤ 20 B</div>
+        <div class="stat-sub">ATT MTU 23 호환 · 서비스 1 + 특성 6</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">펌웨어 리소스 점유</div>
+        <div class="stat-value">RAM 12.2% · Flash 35.5%</div>
+        <div class="stat-sub">LVGL 9.3 + NimBLE 2.6 통합</div>
+      </div>
+    </div>
+
+    <div class="takeaway">구조 요약: 1단계는 실측 기반 규칙 판정으로 안전한 즉시 경고와 사용자 라벨을 수집하고, 2단계에서는 축적된 라벨·CSV로 냄새 종류 학습 모델로 확장합니다.</div>
+  </section>
+
+  <!-- ==================== SLIDE 2: 시스템 아키텍처 (/artifact-diagramming) ==================== -->
+  <section class="slide" data-eyebrow="02 · 시스템 아키텍처 &amp; 데이터 흐름 (/artifact-diagramming)" data-pill="02 아키텍처">
+    <div class="player-bar">
+      <div>
+        <h1 style="margin-bottom:2px;">4계층 시스템 아키텍처 &amp; BLE 동기화 흐름</h1>
+        <p class="subtitle" style="margin-bottom:0;">«흐름 재생»으로 센서 수집부터 워치 단독 경고, BLE 2단 전송 및 오프라인 재동기화까지 추적합니다.</p>
+      </div>
+      <div class="player-btns">
+        <button type="button" class="ctrl-btn" id="wf-prev">이전</button>
+        <button type="button" class="btn-primary" id="wf-play">
+          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>
+          <span id="wf-play-txt">흐름 재생</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="wf-next">다음</button>
+        <button type="button" class="ctrl-btn" id="wf-reset">전체 보기</button>
+      </div>
+    </div>
+
+    <div class="stepbar" aria-live="polite">
+      <span class="no" id="wf-step-no">전체 보기</span>
+      <span id="wf-step-tx">BME690 3초 측정 → 워치 단독 판정/경고 → BLE GATT v1(≤20B) → Android Chrome PWA · IndexedDB 저장</span>
+      <div class="dots" id="wf-dots"></div>
+    </div>
+
+    <div class="svg-box">
+      <svg id="arch-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 432" role="img" aria-label="Synapse 4계층 시스템 아키텍처 다이어그램">
+        <defs>
+          <marker id="arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--primary)"/>
+          </marker>
+          <marker id="arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--success)"/>
+          </marker>
+          <marker id="arr-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--warning)"/>
+          </marker>
+        </defs>
+
+        <!-- 4개 수직 Zone 배경 (8px 그리드 정렬) -->
+        <rect class="wf-zone" x="16" y="16" width="208" height="344" rx="8"/>
+        <rect class="wf-head" x="24" y="24" width="192" height="40" rx="6"/>
+        <text class="wf-znum" x="36" y="40">ZONE 1</text>
+        <text class="wf-ztit" x="36" y="56">센싱 (BME690)</text>
+
+        <rect class="wf-zone" x="248" y="16" width="320" height="344" rx="8"/>
+        <rect class="wf-head" x="256" y="24" width="304" height="40" rx="6"/>
+        <text class="wf-znum" x="268" y="40">ZONE 2</text>
+        <text class="wf-ztit" x="268" y="56">워치 펌웨어 (ESP32-S3 · 단독 동작)</text>
+
+        <rect class="wf-zone" x="592" y="16" width="208" height="344" rx="8"/>
+        <rect class="wf-head" x="600" y="24" width="192" height="40" rx="6"/>
+        <text class="wf-znum" x="612" y="40">ZONE 3</text>
+        <text class="wf-ztit" x="612" y="56">BLE GATT 프로토콜 v1</text>
+
+        <rect class="wf-zone" x="824" y="16" width="280" height="344" rx="8"/>
+        <rect class="wf-head" x="832" y="24" width="264" height="40" rx="6"/>
+        <text class="wf-znum" x="844" y="40">ZONE 4</text>
+        <text class="wf-ztit" x="844" y="56">Android Chrome PWA</text>
+
+        <!-- 연결선 (먼저 그려서 노드/라벨이 위에 오게) -->
+        <path class="wf-edge p flow" data-step="1" d="M 208 128 L 264 128" marker-end="url(#arr-p)"/>
+        <path class="wf-edge p" data-step="3" d="M 416 120 L 456 120" marker-end="url(#arr-p)"/>
+        <path class="wf-edge p" data-step="4" d="M 344 168 L 344 264" marker-end="url(#arr-p)"/>
+        <path class="wf-edge ok" data-step="4,5" d="M 424 304 L 580 304 L 580 128 L 608 128" marker-end="url(#arr-ok)"/>
+        <path class="wf-edge ok flow" data-step="4,5" d="M 784 128 L 848 128" marker-end="url(#arr-ok)"/>
+        <path class="wf-edge p" data-step="5" d="M 964 168 L 964 192" marker-end="url(#arr-p)"/>
+        <path class="wf-edge p" data-step="5,6" d="M 964 264 L 964 280" marker-end="url(#arr-p)"/>
+
+        <!-- 역방향 제어/동기화 우회 경로 (하단 외곽 orthogonal elbow) -->
+        <path class="wf-edge fb" data-step="5,6" d="M 848 144 L 812 144 L 812 248 L 784 248" marker-end="url(#arr-w)"/>
+        <path class="wf-edge fb" data-step="6" d="M 880 344 L 880 396 L 696 396 L 696 288" marker-end="url(#arr-w)"/>
+        <path class="wf-edge fb" data-step="5,6" d="M 608 248 L 574 248 L 574 396 L 344 396 L 344 344" marker-end="url(#arr-w)"/>
+
+        <!-- 화살표 라벨 (배경 rect 포함) -->
+        <g class="wf-lbl-g" data-step="1">
+          <rect class="wf-lbl-bg" x="212" y="102" width="48" height="18" rx="4"/>
+          <text class="wf-lbl" x="236" y="114">I2C 3s</text>
+        </g>
+        <g class="wf-lbl-g" data-step="4,5">
+          <rect class="wf-lbl-bg" x="790" y="102" width="52" height="18" rx="4"/>
+          <text class="wf-lbl" x="816" y="114">≤ 20 B</text>
+        </g>
+        <g class="wf-lbl-g" data-step="5,6">
+          <rect class="wf-lbl-bg" x="724" y="387" width="128" height="18" rx="4"/>
+          <text class="wf-lbl fb" x="788" y="399">SYNC · CONFIG · DEMO</text>
+        </g>
+        <g class="wf-lbl-g" data-step="5,6">
+          <rect class="wf-lbl-bg" x="388" y="387" width="144" height="18" rx="4"/>
+          <text class="wf-lbl fb" x="460" y="399">REPLAY 요청 / 임계값 저장</text>
+        </g>
+
+        <!-- 노드 10개 -->
+        <g class="wf-node ok" data-id="N1" data-step="1">
+          <rect x="32" y="88" width="176" height="80" rx="8"/>
+          <text class="b" x="120" y="108">SENSOR · I2C 0x76</text>
+          <text class="t" x="120" y="128">7Semi BME690</text>
+          <text class="s" x="120" y="148">온도·습도·기압·가스저항</text>
+        </g>
+        <g class="wf-node" data-id="N2" data-step="1,2,3,4">
+          <rect x="264" y="88" width="152" height="80" rx="8"/>
+          <text class="b" x="340" y="108">CORE · detect.cpp</text>
+          <text class="t" x="340" y="128">단독 판정 엔진</text>
+          <text class="s" x="340" y="148">EMA 기준선 · drop−2×ΔH</text>
+        </g>
+        <g class="wf-node" data-id="N3" data-step="3,6">
+          <rect x="456" y="88" width="96" height="64" rx="8"/>
+          <text class="b" x="504" y="106">DISPLAY</text>
+          <text class="t" x="504" y="124">LVGL UI</text>
+          <text class="s" x="504" y="140">410×502</text>
+        </g>
+        <g class="wf-node" data-id="N5" data-step="4,5">
+          <rect x="264" y="264" width="160" height="80" rx="8"/>
+          <text class="b" x="344" y="284">STORE · cap 64</text>
+          <text class="t" x="344" y="304">이벤트 원형 버퍼</text>
+          <text class="s" x="344" y="324">(store_id, seq) 보관</text>
+        </g>
+
+        <g class="wf-node ok" data-id="N6" data-step="4,5">
+          <rect x="608" y="88" width="176" height="80" rx="8"/>
+          <text class="b" x="696" y="108">NOTIFY · 0003/0004</text>
+          <text class="t" x="696" y="128">LIVE · EVENT 패킷</text>
+          <text class="s" x="696" y="148">OPEN → 확정 2단 전송</text>
+        </g>
+        <g class="wf-node warn" data-id="N7" data-step="5,6">
+          <rect x="608" y="208" width="176" height="80" rx="8"/>
+          <text class="b" x="696" y="228">WRITE · 0005/0006</text>
+          <text class="t" x="696" y="248">CONTROL · CONFIG</text>
+          <text class="s" x="696" y="268">SYNC · FIND · DEMO</text>
+        </g>
+
+        <g class="wf-node" data-id="N8" data-step="4,5,6">
+          <rect x="848" y="88" width="232" height="80" rx="8"/>
+          <text class="b" x="964" y="108">CLIENT · ble.js</text>
+          <text class="t" x="964" y="128">Web Bluetooth 수신기</text>
+          <text class="s" x="964" y="148">수신 직렬화 · 빈틈 재요청 ×3</text>
+        </g>
+        <g class="wf-node" data-id="N9" data-step="5">
+          <rect x="848" y="192" width="232" height="72" rx="8"/>
+          <text class="b" x="964" y="210">STORAGE · db.js</text>
+          <text class="t" x="964" y="228">IndexedDB 영구 저장소</text>
+          <text class="s" x="964" y="246">키 덮어쓰기 → 중복 0 · 누락 0</text>
+        </g>
+        <g class="wf-node ok" data-id="N10" data-step="5,6">
+          <rect x="848" y="280" width="232" height="64" rx="8"/>
+          <text class="b" x="964" y="298">UI · app.js (6화면)</text>
+          <text class="t" x="964" y="316">로그·상세·라벨·CSV·카카오위치</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel">
+        <h3>BLE GATT 특성 요약 (UUID: <code>b02dXXXX-…</code>)</h3>
+        <ul>
+          <li><code>0002 INFO</code> (16B read): 버전 · <code>store_id</code> · seq 범위</li>
+          <li><code>0003 LIVE</code> (18B notify): 가스·기준선·온습도·하락률</li>
+          <li><code>0004 EVENT</code> (20B notify): 감지 OPEN / 확정 / REPLAY</li>
+          <li><code>0005/0006</code>: SET_TIME · SYNC_FROM · FIND · DEMO · CONFIG</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>오프라인 무손실 동기화 (S6 설계)</h3>
+        <ul>
+          <li>연결 직후 <code>SET_TIME(utc)</code> → <code>SYNC_FROM(last_seq)</code></li>
+          <li><code>store_id</code> 불일치(재부팅·초기화) 시 0부터 재동기화</li>
+          <li><code>OPEN</code> 이벤트는 <code>last_seq</code> 승격에서 제외(확정 대기)</li>
+          <li>모의 GATT 시험 50건·빈틈·용량초과 모두 통과</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>1단계 제약 및 보안 한계</h3>
+        <ul>
+          <li>Web Bluetooth는 <strong>Android Chrome + HTTPS + 포그라운드</strong> 전용</li>
+          <li>iPhone Safari 미지원 · 백그라운드 알림 미보장</li>
+          <li>1단계 시연 범위상 BLE 페어링·암호화 미적용(발표 한계 명시)</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3: 실제 GUI 양방향 시연 ==================== -->
+  <section class="slide" data-eyebrow="03 · 실제 GUI 양방향 시연 (워치 × Android PWA)" data-pill="03 실제 GUI">
+    <div class="gui-toolbar">
+      <div>
+        <h1 style="margin-bottom:2px;">실제 워치(LVGL) × 폰 앱(PWA) 양방향 시연</h1>
+        <p class="subtitle" style="margin-bottom:0;">실제 <code>ui.cpp</code> 색상·문구와 <code>app/style.css</code> 디자인을 그대로 이식했습니다. 양쪽 버튼을 눌러 연동을 체험하세요.</p>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn-primary" id="sim-ethanol">에탄올 위험 감지 (-91%)</button>
+        <button type="button" class="ctrl-btn" id="sim-caution">주의 감지 (-14%)</button>
+        <button type="button" class="ctrl-btn" id="sim-reset-watch">대기 / 예열 토글</button>
+        <a class="ctrl-btn" href="https://jjj-0128.github.io/synapse/?mock=1" target="_blank" rel="noopener">실제 Pages PWA ↗</a>
+      </div>
+    </div>
+
+    <div class="gui-stage">
+      <!-- 좌측: 실제 워치 프레임 -->
+      <div class="panel watch-dev-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+          <span class="badge">Waveshare 2.06" AMOLED</span>
+          <span style="font-size:0.78rem;color:var(--muted);">410×502</span>
+        </div>
+        <div class="watch-bezel">
+          <div class="watch-screen lg" id="live-watch"></div>
+        </div>
+        <div class="watch-btn-row">
+          <button type="button" class="ctrl-btn" id="w-prev-demo">◀ 이전 시연</button>
+          <button type="button" class="ctrl-btn" id="w-boot">BOOT</button>
+          <button type="button" class="ctrl-btn" id="w-next-demo">다음 시연 ▶</button>
+        </div>
+        <p style="margin:0;font-size:0.78rem;color:var(--muted);text-align:center;">
+          대기/시연 중 좌우 전환 가능 · 실감지 카드에선 <code>확인</code> 또는 <code>BOOT</code>로 복귀
+        </p>
+      </div>
+
+      <!-- 우측: 실제 Android PWA + BLE 실시간 패킷 로그 -->
+      <div class="phone-wrap">
+        <div class="phone-bezel">
+          <div class="syn-phone is-home" id="syn-phone">
+            <div class="syn-statusbar">
+              <span id="syn-clock">16:02</span>
+              <span>Android Chrome · BLE</span>
+            </div>
+            <div class="syn-scroll" id="syn-scroll"></div>
+            <div class="syn-overlay" id="syn-overlay" hidden>
+              <div class="syn-modal" id="syn-modal"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ble-log-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong>실시간 BLE 패킷 로그</strong>
+            <span class="badge ok" id="sim-ble-badge">Synapse-9571 연결됨</span>
+          </div>
+          <p style="margin:0;font-size:0.8rem;color:var(--muted);">
+            앱에서 <strong>빠른 설정 → 시연 띄우기</strong>, <strong>알림 설정 → 저장</strong>, <strong>나의 찾기</strong>, <strong>상세 정보 → 라벨 저장</strong>을 직접 조작할 수 있습니다.
+          </p>
+          <div class="ble-log-feed" id="ble-log-feed"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 4: BME690 실측 & 판정 알고리즘 ==================== -->
+  <section class="slide" data-eyebrow="04 · BME690 실측 데이터 &amp; 습도 보정 판정" data-pill="04 실측·판정">
+    <h1>97분 실측 CSV 기반 습도 보정 판정 엔진 (<code>detect.cpp</code>)</h1>
+    <p class="subtitle">단순 «습도 급변 시 보류»는 에탄올(+26%p)까지 막아 버렸습니다. 60초 내 최대 습도 상승폭의 2배를 차감하는 방식으로 오알림 0과 3초 감지를 동시에 달성했습니다.</p>
+
+    <div class="chart-wrap">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div class="seg-group" id="meas-sub-tabs">
+          <button type="button" class="seg-btn active" data-sub="apple">사과 1회차 (최저 -21.4%)</button>
+          <button type="button" class="seg-btn" data-sub="coffee">커피 3회차 (최저 -10.8%)</button>
+          <button type="button" class="seg-btn" data-sub="ethanol">에탄올 1회차 (최저 -90.5%)</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:0.8rem;font-weight:600;color:var(--muted);">민감도 임계값:</span>
+          <div class="seg-group" id="meas-thr-tabs">
+            <button type="button" class="seg-btn" data-thr="20">20%</button>
+            <button type="button" class="seg-btn" data-thr="15">15%</button>
+            <button type="button" class="seg-btn active" data-thr="10">10% (기본)</button>
+            <button type="button" class="seg-btn" data-thr="7.5">7.5%</button>
+            <button type="button" class="seg-btn" data-thr="5">5%</button>
+          </div>
+          <span class="badge ok" id="meas-verdict">판정: 오알림 0건 (습도 보류)</span>
+        </div>
+      </div>
+
+      <svg id="meas-svg" viewBox="0 0 920 264" role="img" aria-label="BME690 실측 가스 하락률 및 습도 보정 그래프"></svg>
+      <p id="meas-note" style="margin:8px 0 0;font-size:0.84rem;color:var(--muted);"></p>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h2>5단계 판정 규칙 (<code>firmware/include/config.h</code>)</h2>
+        <ul>
+          <li><strong>1. 예열:</strong> 부팅 후 최소 5분, 2.5분 창 2개 평균 차 &lt; 3%면 종료 (냉간 1회 ~25분)</li>
+          <li><strong>2. 이동 기준선:</strong> EMA(<code>α=0.005</code>, ~10분). 감지 중·임계 초과·습도 ±3%p 급변 시 동결</li>
+          <li><strong>3. 습도 보정:</strong> <code>excess = drop − 2.0 × max_ΔH(60s)</code> (사과·커피 ≤1.4%/%p, 에탄올 ~6%/%p)</li>
+          <li><strong>4. 이벤트 확정:</strong> 2회 연속(6초) 초과 시 <code>OPEN</code> · 30초 회복 시 종료 · 15분 상한 재설정</li>
+        </ul>
+      </div>
+
+      <div class="tbl-wrap" style="margin-bottom:0;">
+        <table class="tbl">
+          <thead>
+            <tr><th>물질 (2026-12-14~15 실측)</th><th class="num">최저 하락률</th><th class="num">습도 변화</th><th>판정 결과 (임계 5~20%)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>실내 공기 (35분, 7시간 가동 후)</td><td class="num">-6.7%</td><td class="num">40~42%</td><td><span class="badge ok">0건</span></td></tr>
+            <tr><td>사과 3회 (1 cm · 30초)</td><td class="num">-2.6 ~ -21.4%</td><td class="num">40 → 55.6%</td><td><span class="badge ok">0/3건 (습도 보류)</span></td></tr>
+            <tr><td>시판 액체 커피 3회 (1 cm · 60초)</td><td class="num">-2.9 ~ -10.8%</td><td class="num">39.1 → 51.1%</td><td><span class="badge ok">0/3건 (습도 보류)</span></td></tr>
+            <tr class="hi"><td>에탄올 3회 (1 cm·10 cm)</td><td class="num">-90.5% (5,685Ω)</td><td class="num">+26~29%p</td><td><span class="badge danger">3초 만에 위험</span> (실기기 783초 회복)</td></tr>
+            <tr><td>락스 (12-14 노출 테스트)</td><td class="num">노출 +77% → 뗀 뒤 -19%</td><td class="num">—</td><td><span class="badge warn">뗀 뒤 하락 주의→위험</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 5: 검증 & 로드맵 ==================== -->
+  <section class="slide" data-eyebrow="05 · 검증 현황 (S1~S10) &amp; 2단계 로드맵" data-pill="05 검증·로드맵">
+    <h1>성공 기준(S1~S10) 실측 검증 현황 및 2단계 확장 계획</h1>
+    <p class="subtitle"><code>PLAN.md</code>의 정량 기준 10개 항목 중 확인된 통과 항목과 남은 인계 작업을 투명하게 구분해 관리합니다.</p>
+
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr><th>기준</th><th>검증 내용</th><th>현재 상태</th><th>확인 근거 / 남은 작업</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>S1</strong></td><td>BME690 I2C 3초 주기 판독 (실패 0)</td><td><span class="badge ok">통과</span></td><td>I2C 0x76 (chip_id 0x61), 97분 연속 시리얼 CSV 기록</td></tr>
+          <tr><td><strong>S2</strong></td><td>에탄올 위험 · 평상시 오알림 0 · 주의 물질</td><td><span class="badge warn">위험 통과 · 주의 미정</span></td><td>실기기 에탄올 위험→783초 회복, 종료 후 23분 오알림 0 · 주의 물질 선정 필요</td></tr>
+          <tr><td><strong>S3</strong></td><td>습도 급변(입김) 오알림 억제</td><td><span class="badge ok">사과·커피 갈음</span></td><td>사용자 결정으로 입김 시험 제외, 사과·커피 6회 재생 0건으로 대체 확인</td></tr>
+          <tr><td><strong>S4</strong></td><td>워치 단독(폰 미연결) 화면 경고</td><td><span class="badge warn">화면 통과 · 단독 확인 대기</span></td><td>펌웨어 업로드 완료(RAM 12.2%, Flash 35.5%), 폰 미연결 상태 에탄올 확인 대기</td></tr>
+          <tr><td><strong>S5</strong></td><td>Android Chrome Web Bluetooth 연결·수신</td><td><span class="badge ok">통과</span></td><td>실기기 Pages 연결 → 실시간 로그 + 라벨 등록 확인 (폰 진동은 선택 항목 하향)</td></tr>
+          <tr><td><strong>S6</strong></td><td>끊긴 동안 감지 3건 재연결 무손실 동기화</td><td><span class="badge warn">모의 통과 · NVS 예정</span></td><td>모의 GATT 50건·빈틈 시험 통과 · NVS/FFat 영구 저장 및 TRACE 구현 예정</td></tr>
+          <tr><td><strong>S7</strong></td><td>카카오 로컬 API 주소 변환</td><td><span class="badge warn">폴백 구현 · 키 대기</span></td><td>좌표 폴백 동작, 카카오 JS 키 수령 후 <code>jjj-0128.github.io</code> 도메인 등록</td></tr>
+          <tr><td><strong>S8</strong></td><td>앱 6화면·빠른 설정·나의 찾기·시연 모드</td><td><span class="badge ok">통과</span></td><td>헤드리스 Chrome <code>?mock=1</code> 375px 가로 넘침 0 · GitHub Pages 배포 완료</td></tr>
+          <tr><td><strong>S9</strong></td><td>라벨 수집 → CSV 내보내기 (BOM 포함)</td><td><span class="badge ok">헤드리스 통과</span></td><td>34행 출력(시연 이벤트 제외) · UTF-8 BOM(EF BB BF) 확인</td></tr>
+          <tr><td><strong>S10</strong></td><td>학생 Mac 에서 <code>pio run -t upload</code> 인계</td><td><span class="badge">예정 (12/20)</span></td><td><code>platformio.ini</code> 버전 고정 완료 (pioarduino 55.03.311 · LVGL 9.3 · GFX 1.6.9)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel accent">
+        <span class="badge">2단계 계획 ①</span>
+        <h2>실사용 라벨 데이터셋 축적</h2>
+        <p>1단계 앱의 «상세 정보» 라벨 입력과 CSV 내보내기 기능으로 일상 냄새(커피·음식·세제·탄내) 시계열 데이터를 누적합니다.</p>
+      </div>
+      <div class="panel">
+        <span class="badge">2단계 계획 ②</span>
+        <h2>다단 히터 + TinyML 냄새 분류</h2>
+        <p>BME690 다단 히터 프로파일 측정과 BME AI-Studio / TinyML 분류 모델을 결합해 «사과 냄새» 같은 실제 종류 판별로 연결합니다.</p>
+      </div>
+      <div class="panel">
+        <span class="badge warn">2단계 계획 ③</span>
+        <h2>하드웨어 · 앱 상용성 보강</h2>
+        <p>외장 진동 모터 추가, 백그라운드 상시 알림용 네이티브 앱 검토, BLE 페어링·암호화 적용으로 보안 한계를 해소합니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 6: AI 협업 코딩 워크플로우 (뒤 배치 1/2) ==================== -->
+  <section class="slide" data-eyebrow="06 · AI 협업 코딩 워크플로우 (뒤 정리 1/2)" data-pill="06 코딩 흐름">
+    <div class="player-bar">
+      <div>
+        <h1 style="margin-bottom:2px;">Synapse 실전 AI 코딩 워크플로우 — 48시간 구현 프로세스</h1>
+        <p class="subtitle" style="margin-bottom:0;">기획 인터뷰부터 하드웨어 실측, Figma MCP UI 이식, 이중 검증과 세션 인계까지 실제 적용한 개발 루프입니다.</p>
+      </div>
+      <div class="player-btns">
+        <button type="button" class="ctrl-btn" id="cw-prev">이전</button>
+        <button type="button" class="btn-primary" id="cw-play">
+          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>
+          <span id="cw-play-txt">단계 재생</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="cw-next">다음</button>
+        <button type="button" class="ctrl-btn" id="cw-reset">전체 보기</button>
+      </div>
+    </div>
+
+    <div class="stepbar" aria-live="polite">
+      <span class="no" id="cw-step-no">전체 보기</span>
+      <span id="cw-step-tx">각 단계 노드를 클릭하거나 재생하면 실제 산출물·커밋·트러블슈팅 기록을 확인할 수 있습니다.</span>
+      <div class="dots" id="cw-dots"></div>
+    </div>
+
+    <div class="svg-box">
+      <svg id="cw-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 200" role="img" aria-label="Synapse 코딩 워크플로우 6단계">
+        <defs>
+          <marker id="cw-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--primary)"/>
+          </marker>
+          <marker id="cw-fb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--warning)"/>
+          </marker>
+        </defs>
+        <!-- 연결 화살표 -->
+        <path class="wf-edge p flow" data-step="1,2" d="M 184 80 L 200 80" marker-end="url(#cw-arr)"/>
+        <path class="wf-edge p flow" data-step="2,3" d="M 368 80 L 384 80" marker-end="url(#cw-arr)"/>
+        <path class="wf-edge p flow" data-step="3,4" d="M 552 80 L 568 80" marker-end="url(#cw-arr)"/>
+        <path class="wf-edge p flow" data-step="4,5" d="M 736 80 L 752 80" marker-end="url(#cw-arr)"/>
+        <path class="wf-edge p flow" data-step="5,6" d="M 920 80 L 936 80" marker-end="url(#cw-arr)"/>
+        <!-- 피드백 루프 -->
+        <path class="wf-edge fb" data-step="5,6" d="M 1020 128 L 1020 176 L 284 176 L 284 128" marker-end="url(#cw-fb)"/>
+        <g class="wf-lbl-g" data-step="5,6">
+          <rect class="wf-lbl-bg" x="556" y="167" width="192" height="18" rx="4"/>
+          <text class="wf-lbl fb" x="652" y="179">오류 2회 → Constraints · DESIGN.md 갱신</text>
+        </g>
+
+        <g class="wf-node" data-step="1">
+          <rect x="16" y="32" width="168" height="96" rx="8"/>
+          <text class="b" x="100" y="54">STEP 1 · 12/14 07:20</text>
+          <text class="t" x="100" y="76">/grill-me 설계</text>
+          <text class="s" x="100" y="96">역질문으로 요구 확정</text>
+          <text class="s" x="100" y="112">7대 결정·범위 분리</text>
+        </g>
+        <g class="wf-node" data-step="2">
+          <rect x="200" y="32" width="168" height="96" rx="8"/>
+          <text class="b" x="284" y="54">STEP 2 · 단일 원본</text>
+          <text class="t" x="284" y="76">하네스 &amp; 프로토콜</text>
+          <text class="s" x="284" y="96">CLAUDE·PLAN·DESIGN</text>
+          <text class="s" x="284" y="112">ble-protocol.md v1</text>
+        </g>
+        <g class="wf-node ok" data-step="3">
+          <rect x="384" y="32" width="168" height="96" rx="8"/>
+          <text class="b" x="468" y="54">STEP 3 · 데이터 우선</text>
+          <text class="t" x="468" y="76">Bring-up → 실측</text>
+          <text class="s" x="468" y="96">97분 CSV · JS 재생</text>
+          <text class="s" x="468" y="112">임계 10% 실측 확정</text>
+        </g>
+        <g class="wf-node" data-step="4">
+          <rect x="568" y="32" width="168" height="96" rx="8"/>
+          <text class="b" x="652" y="54">STEP 4 · Figma MCP</text>
+          <text class="t" x="652" y="76">워치 UI &amp; 무빌드 PWA</text>
+          <text class="s" x="652" y="96">LVGL 9.3 · Paperlogy</text>
+          <text class="s" x="652" y="112">GitHub Pages 배포</text>
+        </g>
+        <g class="wf-node ok" data-step="5">
+          <rect x="752" y="32" width="168" height="96" rx="8"/>
+          <text class="b" x="836" y="54">STEP 5 · 이중 검증</text>
+          <text class="t" x="836" y="76">모의·헤드리스·실기기</text>
+          <text class="s" x="836" y="96">375px 넘침 0 · ?mock=1</text>
+          <text class="s" x="836" y="112">Android·시리얼 CSV</text>
+        </g>
+        <g class="wf-node warn" data-step="6">
+          <rect x="936" y="32" width="168" height="96" rx="8"/>
+          <text class="b" x="1020" y="54">STEP 6 · 무손실 인계</text>
+          <text class="t" x="1020" y="76">handoff.md 계승</text>
+          <text class="s" x="1020" y="96">Claude ↔ Codex ↔ AGY</text>
+          <text class="s" x="1020" y="112">Constraints 재발 차단</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="panel accent" id="cw-detail" style="margin-bottom:14px;"></div>
+
+    <div class="tbl-wrap" style="margin-bottom:0;">
+      <table class="tbl">
+        <thead>
+          <tr><th>실제 발생한 문제 (트러블슈팅)</th><th>원인 분석</th><th>시스템적 방어 (Constraints · 코드 반영)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Windows <code>cc1.exe CreateProcess</code> 빌드 실패</td><td>260자 경로 제한 + 병렬 빌드 메모리 압박</td><td><code>PLATFORMIO_CORE_DIR=C:\pio</code> · <code>BUILD_DIR=C:\pio\b</code> · <code>-j 1</code></td></tr>
+          <tr><td>Waveshare 표기 <code>GFX 1.6.0</code> 컴파일 오류</td><td>Arduino-ESP32 3.3.x SPI API 변경 (번들 수정판)</td><td><code>platformio.ini</code>에 <code>GFX Library for Arduino@1.6.9</code> 고정</td></tr>
+          <tr><td>FT3168 터치 13.6초 주기 I2C 오류</td><td>미연결/폴링 타이밍 충돌</td><td><code>TP_RESET</code> 해제 + <code>TP_INT</code> 인터럽트 뒤에만 I2C 읽기 (오류 0)</td></tr>
+          <tr><td>습도 급변 시 에탄올까지 판정 보류됨</td><td>에탄올 노출 시에도 습도가 +26~29%p 동시 상승</td><td>단순 보류 대신 <code>drop − 2×ΔH</code> 허용량 차감 방식으로 개선</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7: 각 디바이스 사양 총정리 (뒤 배치 2/2) ==================== -->
+  <section class="slide" data-eyebrow="07 · 각 디바이스 및 시스템 사양 총정리 (뒤 정리 2/2)" data-pill="07 디바이스 사양">
+    <h1>디바이스 하드웨어 · I2C 주소표 · 핀맵 · 소프트웨어 사양</h1>
+    <p class="subtitle">실제 펌웨어 <code>pin_config.h</code> · <code>platformio.ini</code> · I2C 버스 실측 스캔 및 PWA 클라이언트 사양을 한눈에 정리합니다.</p>
+
+    <div class="grid-3">
+      <div class="panel accent">
+        <span class="badge ok">메인 웨어러블 보드</span>
+        <h2>Waveshare ESP32-S3-Touch-AMOLED-2.06</h2>
+        <ul>
+          <li><strong>MCU / 메모리:</strong> ESP32-S3 · OPI PSRAM 8MB · QIO Flash 16MB (<code>app3M_fat9M_16MB</code>)</li>
+          <li><strong>디스플레이:</strong> 2.06" AMOLED <code>410×502</code> (CO5300 QSPI · Col Offset 22)</li>
+          <li><strong>터치 / 입력:</strong> FT3168 정전식 터치 · PWR / BOOT 물리 버튼</li>
+          <li><strong>내장 칩:</strong> AXP2101 PMU · PCF85063 RTC · QMI8658 IMU · ES8311 오디오 코덱 (<strong>진동 모터 없음</strong>)</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <span class="badge ok">외장 환경·가스 센서</span>
+        <h2>7Semi BME690 브레이크아웃</h2>
+        <ul>
+          <li><strong>센서 칩:</strong> Bosch BME690 (<code>chip_id 0x61</code>, <code>variant 0x2</code>)</li>
+          <li><strong>측정 항목:</strong> 온도(°C) · 상대습도(%) · 기압(hPa) · 가스 저항(Ω)</li>
+          <li><strong>구동 조건:</strong> Forced Mode 히터 <code>300℃ / 100ms</code> · 3초 샘플링</li>
+          <li><strong>연결:</strong> 보드 공유 I2C 패드 4선 (<code>3.3V · GND · SDA 15 · SCL 14</code>)</li>
+          <li><strong>드라이버:</strong> Bosch BME690 SensorAPI v1.1.0 (BSD-3-Clause)</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <span class="badge">클라이언트 &amp; 펌웨어 스택</span>
+        <h2>Android Chrome PWA · PlatformIO</h2>
+        <ul>
+          <li><strong>웹앱:</strong> Vanilla HTML/CSS/JS (빌드 도구 0) · Paperlogy OFL · Lucide 1.52.0</li>
+          <li><strong>저장/위치:</strong> IndexedDB · Geolocation + 카카오 로컬 API (GitHub Pages HTTPS)</li>
+          <li><strong>펌웨어 코어:</strong> <code>pioarduino 55.03.311</code> (Arduino-ESP32 3.3.11)</li>
+          <li><strong>라이브러리:</strong> <code>LVGL 9.3.0</code> · <code>GFX 1.6.9</code> · <code>NimBLE-Arduino 2.6.0</code></li>
+          <li><strong>폰트 빌드:</strong> <code>tools/gen-fonts.mjs</code> (Noto Sans KR Bold · Lucide)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="tbl-wrap" style="margin-bottom:0;">
+        <table class="tbl">
+          <thead>
+            <tr><th>I2C 주소 (실측)</th><th>장치명</th><th>역할 및 비고 (SDA 15 · SCL 14)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>0x18</code></td><td>ES8311</td><td>오디오 코덱 (16kHz I2S + GPIO46 PA_EN)</td></tr>
+            <tr><td><code>0x34</code></td><td>AXP2101</td><td>PMU 전원 관리 · 배터리 % 판독</td></tr>
+            <tr><td><code>0x38</code></td><td>FT3168</td><td>정전식 터치 (<code>TP_RESET</code> 해제 + <code>TP_INT</code> 연동)</td></tr>
+            <tr><td><code>0x51</code></td><td>PCF85063</td><td>하드웨어 RTC (BLE <code>SET_TIME</code>으로 동기화)</td></tr>
+            <tr><td><code>0x6B</code></td><td>QMI8658</td><td>보드 내장 6축 IMU</td></tr>
+            <tr class="hi"><td><code>0x76</code></td><td><strong>BME690</strong></td><td><strong>외장 7Semi 냄새·환경 센서 (0xB0 상태 유효)</strong></td></tr>
+          </tbody>
+        </table>
+        <div style="padding:8px 12px;font-size:0.78rem;color:var(--muted);border-top:1px solid var(--border);">
+          ※ 2026-12-14 I2C 스캔 시 보드 내장 미상 장치 <code>0x40</code>, <code>0x7E</code> 추가 응답 확인
+        </div>
+      </div>
+
+      <div class="tbl-wrap" style="margin-bottom:0;">
+        <table class="tbl">
+          <thead>
+            <tr><th>인터페이스</th><th>대상 칩 / 모듈</th><th>GPIO 핀 할당 (<code>pin_config.h</code>)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>QSPI AMOLED</strong></td><td>CO5300 (410×502)</td><td>SDIO0~3: <code>4·5·6·7</code> / SCLK: <code>11</code> / CS: <code>12</code> / RST: <code>8</code></td></tr>
+            <tr><td><strong>공유 I2C</strong></td><td>BME690 외 5종</td><td>SDA: <code>GPIO 15</code> / SCL: <code>GPIO 14</code></td></tr>
+            <tr><td><strong>터치 제어</strong></td><td>FT3168</td><td>TP_INT: <code>GPIO 38</code> / TP_RESET: <code>GPIO 9</code></td></tr>
+            <tr class="hi"><td><strong>I2S 오디오</strong></td><td>ES8311 코덱 (미사용)</td><td>BCLK: <code>41</code> · WS: <code>45</code> · DOUT: <code>40</code> · DIN: <code>42</code> · MCLK: <code>16</code> · PA_EN: <code>46</code></td></tr>
+            <tr><td><strong>시리얼 / USB</strong></td><td>USB-CDC (115200 bps)</td><td>HWCDC · <code>USB_CDC_ON_BOOT=1</code> (CSV 캡처·시연 디버그)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  /* ===== 1. 테마 토글 & 슬라이드 덱 내비게이션 ===== */
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('theme-toggle');
+  const themeIcon = document.getElementById('theme-icon');
+  const THEME_KEY = 'synapse-intro-theme';
+
+  function syncThemeIcon() {
+    const dark = root.dataset.theme === 'dark';
+    /* 다크면 해(라이트로 전환), 라이트면 달(다크로 전환) */
+    themeIcon.innerHTML = dark
+      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
+      : '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>';
+    themeBtn.title = dark ? '라이트 테마로 전환' : '다크 테마로 전환';
+  }
+  themeBtn.addEventListener('click', () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    syncThemeIcon();
+  });
+  syncThemeIcon();
+
+  const slides = [...document.querySelectorAll('.slide')];
+  const eyebrow = document.getElementById('slide-eyebrow');
+  const slideNum = document.getElementById('slide-num');
+  const progress = document.getElementById('edu-progress');
+  const prevBtn = document.getElementById('prev');
+  const nextBtn = document.getElementById('next');
+  const navPills = document.getElementById('nav-pills');
+
+  slides.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill-btn' + (i === 0 ? ' active' : '');
+    b.textContent = s.dataset.pill || String(i + 1);
+    b.addEventListener('click', () => showSlide(i));
+    navPills.appendChild(b);
+  });
+
+  let curSlide = 0;
+  let stopAllTimers = () => {};
+
+  function showSlide(idx) {
+    stopAllTimers();
+    curSlide = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === curSlide));
+    [...navPills.children].forEach((b, i) => b.classList.toggle('active', i === curSlide));
+    eyebrow.textContent = slides[curSlide].dataset.eyebrow || '';
+    slideNum.textContent = String(curSlide + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0');
+    progress.style.width = (((curSlide + 1) / slides.length) * 100).toFixed(2) + '%';
+    prevBtn.disabled = curSlide === 0;
+    nextBtn.disabled = curSlide === slides.length - 1;
+    try { history.replaceState(null, '', '#slide-' + (curSlide + 1)); } catch (e) {}
+  }
+
+  prevBtn.addEventListener('click', () => showSlide(curSlide - 1));
+  nextBtn.addEventListener('click', () => showSlide(curSlide + 1));
+  document.addEventListener('keydown', (e) => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') showSlide(curSlide + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') showSlide(curSlide - 1);
+    else if (e.key === 'Home') showSlide(0);
+    else if (e.key === 'End') showSlide(slides.length - 1);
+  });
+
+  const mHash = location.hash.match(/^#slide-(\d+)$/);
+  if (mHash) showSlide(parseInt(mHash[1], 10) - 1);
+
+  /* ===== 2. Lucide 공용 아이콘 (app/icons.js 기반) ===== */
+  const ICONS = {
+    'watch': '<path d="M12 10v2.2l1.6 1" /><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05" /><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05" /><circle cx="12" cy="12" r="6" />',
+    'battery-medium': '<path d="M10 14v-4" /><path d="M22 14v-4" /><path d="M6 14v-4" /><rect x="2" y="6" width="16" height="12" rx="2" />',
+    'map-pin': '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" />',
+    'pencil': '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" />',
+    'x': '<path d="M18 6 6 18" /><path d="m6 6 12 12" />',
+    'clock': '<circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />',
+    'triangle-alert': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" />',
+    'wind': '<path d="M12.8 19.6A2 2 0 1 0 14 16H2" /><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /><path d="M9.8 4.4A2 2 0 1 1 11 8H2" />',
+    'apple': '<path d="M12 6.528V3a1 1 0 0 1 1-1h0" /><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21" />',
+    'baby': '<path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5" /><path d="M15 12h.01" /><path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1" /><path d="M9 12h.01" />',
+    'cloud-rain': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="M16 14v6" /><path d="M8 14v6" /><path d="M12 16v6" />',
+    'bell': '<path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />',
+    'bell-ring': '<path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M22 8c0-2.3-.8-4.3-2-6" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /><path d="M4 2C2.8 3.7 2 5.7 2 8" />',
+    'wrench': '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" />',
+    'search': '<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />',
+    'circle-question-mark': '<circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" />',
+    'sparkles': '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /><path d="M20 2v4" /><path d="M22 4h-4" /><circle cx="4" cy="20" r="2" />',
+    'bluetooth': '<path d="m7 7 10 10-5 5V2l5 5L7 17" />',
+  };
+  function lucide(name, cls, size) {
+    const s = size ? ` width="${size}" height="${size}"` : '';
+    return `<svg class="${cls || ''}"${s} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+  }
+
+  /* 워치 화면 렌더 헬퍼 (Slide 1·3 공용, firmware/src/watch/ui.cpp 및 ui_theme.h 재현) */
+  function renderWatchScreen(el, opts) {
+    const large = el.classList.contains('lg');
+    const sc = large ? 1 : 0.81;
+    const fs = (px) => Math.round(px * sc) + 'px';
+    if (opts.mode === 'warm') {
+      el.style.background = 'linear-gradient(180deg, #72C1C3, #54B5D5)';
+      el.innerHTML = `
+        <svg width="${Math.round(180*sc)}" height="${Math.round(180*sc)}" viewBox="0 0 120 120" style="position:absolute;">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="5"/>
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"
+            stroke-dasharray="314" stroke-dashoffset="165" transform="rotate(-90 60 60)"/>
+        </svg>
+        <div style="font-size:${fs(18)};font-weight:700;margin-top:-4px;z-index:1;">센서 준비 중</div>
+        <div style="font-size:${fs(12)};opacity:0.92;margin-top:6px;z-index:1;">약 12분 남음</div>`;
+    } else if (opts.mode === 'idle') {
+      el.style.background = '#000000';
+      el.innerHTML = `
+        <div style="position:absolute;top:${Math.round(18*sc)}px;display:flex;gap:14px;opacity:0.9;">
+          ${lucide('bluetooth', '', Math.round(16*sc))}
+          ${lucide('battery-medium', '', Math.round(16*sc))}
+        </div>
+        <div style="font-size:${fs(46)};font-weight:800;line-height:1;letter-spacing:-1px;margin-top:${Math.round(8*sc)}px;">16:02</div>
+        <div style="font-size:${fs(15)};font-weight:700;margin-top:${Math.round(18*sc)}px;">공기 상태 정상</div>
+        <div style="font-size:${fs(11.5)};opacity:0.65;margin-top:${Math.round(6*sc)}px;">가스 저항 ${(opts.gasKohm ?? 59.1).toFixed(1)} kΩ</div>`;
+    } else if (opts.mode === 'detect') {
+      el.style.background = 'linear-gradient(180deg, #72C1C3, #54B5D5)';
+      el.innerHTML = `
+        <svg class="w-spin" width="${Math.round(182*sc)}" height="${Math.round(182*sc)}" viewBox="0 0 120 120" style="position:absolute;">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"
+            stroke-dasharray="220 95"/>
+        </svg>
+        <div style="font-size:${fs(18)};font-weight:700;text-align:center;line-height:1.35;z-index:1;">새로운 향이<br>인식되었어요!</div>`;
+    } else if (opts.mode === 'card') {
+      const grads = {
+        danger: 'linear-gradient(180deg, #EA3524, #EE803B)',
+        caution: 'linear-gradient(180deg, #7CA431, #D7993D)',
+        rain: 'linear-gradient(180deg, #377CA8, #273FE5)',
+      };
+      el.style.background = grads[opts.grad || 'danger'];
+      const iconHtml = lucide(opts.icon || 'triangle-alert', opts.demo ? '' : 'w-pulse', Math.round(68*sc));
+      const badgeHtml = opts.demo
+        ? `<div style="position:absolute;top:${Math.round(14*sc)}px;background:rgba(255,255,255,0.28);padding:2px 12px;border-radius:999px;font-size:${fs(11)};font-weight:700;">시연</div>`
+        : '';
+      const subHtml = opts.sub ? `<div style="font-size:${fs(11.5)};font-weight:600;margin-top:4px;opacity:0.95;">${opts.sub}</div>` : '';
+      const ackBtn = large
+        ? `<button type="button" data-watch-ack="1" style="margin-top:16px;width:168px;height:38px;border:0;border-radius:10px;background:#FFFFFF;color:#000000;font-size:13px;font-weight:700;cursor:pointer;">확인</button>`
+        : `<div style="margin-top:12px;width:130px;height:30px;border-radius:8px;background:#FFFFFF;color:#000000;font-size:11px;font-weight:700;display:grid;place-items:center;">확인</div>`;
+      el.innerHTML = `
+        ${badgeHtml}
+        <div style="margin-top:${opts.demo ? Math.round(24*sc) : Math.round(12*sc)}px;">${iconHtml}</div>
+        <div style="font-size:${fs(15.5)};font-weight:700;text-align:center;margin-top:8px;padding:0 8px;">
+          <span style="text-decoration:underline;text-underline-offset:3px;">${opts.name}</span> 가 나요
+        </div>
+        ${subHtml}
+        ${ackBtn}`;
+    }
+  }
+
+  /* Slide 1 히어로 워치 프리뷰 */
+  const heroWatch = document.getElementById('hero-watch');
+  function setHeroWatch(mode) {
+    if (mode === 'danger') {
+      renderWatchScreen(heroWatch, { mode: 'card', grad: 'danger', icon: 'triangle-alert', name: '새로운 냄새', sub: '위험 · 가스 저항 91% 하락', demo: false });
+    } else {
+      renderWatchScreen(heroWatch, { mode });
+    }
+  }
+  document.getElementById('hero-watch-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hw]');
+    if (!b) return;
+    document.querySelectorAll('#hero-watch-tabs .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+    setHeroWatch(b.dataset.hw);
+  });
+  setHeroWatch('warm');
+
+  /* ===== 3. Slide 2 아키텍처 플레이어 ===== */
+  const WF_STEPS = [
+    { no: 'STEP 1 / 6', tx: '센싱(N1→N2): 7Semi BME690(I2C 0x76)이 3초마다 Forced 모드로 온도·습도·기압·가스저항을 읽습니다.' },
+    { no: 'STEP 2 / 6', tx: '단독 판정(N2): 5분+ 예열 완료 후 EMA 기준선 대비 하락률에서 60초 최대 습도상승×2를 차감해 실제 물질을 판정합니다.' },
+    { no: 'STEP 3 / 6', tx: '즉시 경고(N2→N3): 워치 혼자 LVGL 1.5초 스플래시→위험 카드를 띄웁니다.' },
+    { no: 'STEP 4 / 6', tx: '2단 전송(N2→N5→N6→N8): 감지 순간 OPEN 패킷을 20B 이하로 Notify하고, 회복 후 확정값(peak, duration)으로 덮어씁니다.' },
+    { no: 'STEP 5 / 6', tx: '오프라인 동기화(N8→N7→N5→N6→N9→N10): 재연결 시 SYNC_FROM(last_seq)으로 REPLAY를 받아 IndexedDB에 누락·중복 0건으로 저장합니다.' },
+    { no: 'STEP 6 / 6', tx: '원격 제어(N10→N8→N7→N3): 앱에서 민감도/알림강도(CONFIG), 시연 띄우기(DEMO), 나의 찾기(FIND_ME)를 워치에 전달합니다.' },
+  ];
+  const archSvg = document.getElementById('arch-svg');
+  const wfStepNo = document.getElementById('wf-step-no');
+  const wfStepTx = document.getElementById('wf-step-tx');
+  const wfDots = document.getElementById('wf-dots');
+  const wfPlayTxt = document.getElementById('wf-play-txt');
+  let wfCur = 0, wfTimer = null;
+  for (let i = 0; i < WF_STEPS.length; i++) wfDots.appendChild(document.createElement('span'));
+
+  function renderWf(step) {
+    wfCur = step;
+    if (step === 0) {
+      archSvg.classList.remove('wf-playing');
+      archSvg.querySelectorAll('[data-step]').forEach((el) => el.classList.remove('on'));
+      wfStepNo.textContent = '전체 보기';
+      wfStepTx.textContent = 'BME690 3초 측정 → 워치 단독 판정/경고 → BLE GATT v1(≤20B) → Android Chrome PWA · IndexedDB 저장';
+    } else {
+      archSvg.classList.add('wf-playing');
+      archSvg.querySelectorAll('[data-step]').forEach((el) => {
+        const list = el.dataset.step.split(',').map(Number);
+        el.classList.toggle('on', list.includes(step));
+      });
+      wfStepNo.textContent = WF_STEPS[step - 1].no;
+      wfStepTx.textContent = WF_STEPS[step - 1].tx;
+    }
+    [...wfDots.children].forEach((d, i) => d.classList.toggle('on', i + 1 === step));
+  }
+  function stopWf() { if (wfTimer) { clearInterval(wfTimer); wfTimer = null; } wfPlayTxt.textContent = '흐름 재생'; }
+  document.getElementById('wf-play').addEventListener('click', () => {
+    if (wfTimer) { stopWf(); return; }
+    if (wfCur === 0 || wfCur >= WF_STEPS.length) renderWf(1);
+    wfPlayTxt.textContent = '일시정지';
+    wfTimer = setInterval(() => { if (wfCur >= WF_STEPS.length) { stopWf(); return; } renderWf(wfCur + 1); }, 2300);
+  });
+  document.getElementById('wf-prev').addEventListener('click', () => { stopWf(); renderWf(wfCur <= 1 ? WF_STEPS.length : wfCur - 1); });
+  document.getElementById('wf-next').addEventListener('click', () => { stopWf(); renderWf(wfCur >= WF_STEPS.length ? 1 : wfCur + 1); });
+  document.getElementById('wf-reset').addEventListener('click', () => { stopWf(); renderWf(0); });
+  archSvg.querySelectorAll('.wf-node[data-step]').forEach((n) => {
+    n.addEventListener('click', () => { stopWf(); renderWf(Number(n.dataset.step.split(',')[0])); });
+  });
+
+  /* ===== 4. Slide 3 실제 GUI 양방향 시뮬레이터 ===== */
+  const liveWatch = document.getElementById('live-watch');
+  const synPhone = document.getElementById('syn-phone');
+  const synScroll = document.getElementById('syn-scroll');
+  const synOverlay = document.getElementById('syn-overlay');
+  const synModal = document.getElementById('syn-modal');
+  const bleLogFeed = document.getElementById('ble-log-feed');
+
+  const DEMO_SCENES = {
+    1: { name: '사과냄새', icon: 'apple', level: 2, grad: 'danger' },
+    2: { name: '아기 기저귀 냄새', icon: 'baby', level: 2, grad: 'caution' },
+    3: { name: '비 냄새', icon: 'cloud-rain', level: 2, grad: 'rain' },
+  };
+  const GUIDE = {
+    2: ['주변에 냄새가 날 만한 것(음식·세제·향수 등)이 있는지 확인하세요.', '원인을 모르겠으면 창문을 열어 환기하세요.'],
+    3: ['창문과 출입문을 열어 바로 환기하세요.', '가스레인지·난방기 등 불을 쓰는 기구가 켜져 있는지 확인하세요.', '어지럽거나 숨쉬기 불편하면 그 공간에서 바로 벗어나세요.'],
+  };
+  const SENSITIVITY = [20, 15, 10, 7.5, 5];
+  const VIB_COUNT = [1, 2, 3, 4]; // app/config.js VIBRATE_PATTERNS 의 진동 횟수
+
+  const sim = {
+    connected: true,
+    battery: 84,
+    watchMode: 'idle', // warm | idle | detect | card
+    watchDemoIdx: -1,
+    watchCardOpts: null,
+    sensorState: 1, // 0예열 1일상 2주의 3위험
+    dropPct: 1.2,
+    gasKohm: 59.1,
+    thresholdPct: 10,
+    alertStrength: 2,
+    watchName: '사용자의 시계',
+    finding: false,
+    page: 'home', // home | recent | detail | smells | settings | fast
+    detailSeq: 1,
+    smellQ: '',
+    smellLv: '',
+    splashTimer: null,
+    events: [
+      { seq: 1, ago: '32분 전', time: '2026-12-15 15:30:12', level: 2, peak: 11.2, baseOhm: 58400, label: '커피', place: '경기도 시흥시 (예시 주소)', demo: false, drops: [0.5, 2.1, 6.4, 11.2, 8.7, 5.2, 2.3, 0.8] },
+      { seq: 2, ago: '2시간 전', time: '2026-12-15 14:02:05', level: 2, peak: 0, baseOhm: 58000, label: '', place: '경기도 시흥시 (예시 주소)', demo: true, demoScene: 1, drops: [] },
+      { seq: 3, ago: '4시간 전', time: '2026-12-15 12:08:28', level: 3, peak: 90.5, baseOhm: 60111, label: '손소독제', place: '경기도 시흥시 (예시 주소) (동기화 시점 위치, 추정)', demo: false, drops: [0.2, 18.4, 62.1, 90.5, 88.2, 64.0, 41.2, 22.8, 12.5] },
+    ],
+    smellLevels: { '사과냄새': 2, '아기 기저귀 냄새': 2, '비 냄새': 2, '커피': 1, '손소독제': 3 },
+  };
+  let nextSeq = 4;
+
+  function logBle(kind, text) {
+    const d = document.createElement('div');
+    d.className = 'ble-pkt ' + (kind || '');
+    const now = new Date();
+    const ts = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0');
+    d.innerHTML = `<span style="color:var(--muted);">[${ts}]</span> ${text}`;
+    bleLogFeed.prepend(d);
+    while (bleLogFeed.children.length > 14) bleLogFeed.removeChild(bleLogFeed.lastChild);
+  }
+
+  function renderWatchLive() {
+    if (sim.watchMode === 'warm' || sim.watchMode === 'idle' || sim.watchMode === 'detect') {
+      renderWatchScreen(liveWatch, { mode: sim.watchMode, gasKohm: sim.gasKohm });
+    } else if (sim.watchMode === 'card' && sim.watchCardOpts) {
+      renderWatchScreen(liveWatch, sim.watchCardOpts);
+      const ack = liveWatch.querySelector('[data-watch-ack]');
+      if (ack) ack.addEventListener('click', watchAck);
+    }
+  }
+
+  function watchAck() {
+    if (sim.splashTimer) { clearTimeout(sim.splashTimer); sim.splashTimer = null; }
+    sim.watchMode = 'idle';
+    sim.watchDemoIdx = -1;
+    sim.sensorState = 1;
+    sim.dropPct = 1.2;
+    sim.gasKohm = 59.1;
+    sim.finding = false;
+    logBle('ctrl', '<b>WATCH ACK</b> → 대기 화면 복귀');
+    renderWatchLive();
+    renderPhone();
+  }
+
+  function stepDemo(dir) {
+    if (sim.watchMode === 'card' && sim.watchDemoIdx < 0) return; // 실감지 카드는 스와이프 무시
+    const n = 3;
+    sim.watchDemoIdx = sim.watchDemoIdx < 0 ? (dir > 0 ? 0 : n - 1) : (sim.watchDemoIdx + dir + n) % n;
+    const d = DEMO_SCENES[sim.watchDemoIdx + 1];
+    sim.watchMode = 'card';
+    sim.watchCardOpts = { mode: 'card', grad: d.grad, icon: d.icon, name: d.name, sub: '', demo: true };
+    logBle('ctrl', `<b>WATCH DEMO</b> 시연 카드 #${sim.watchDemoIdx + 1}: ${d.name}`);
+    renderWatchLive();
+  }
+
+  function triggerDetection(level, dropPct, gasKohm) {
+    if (sim.splashTimer) { clearTimeout(sim.splashTimer); sim.splashTimer = null; }
+    sim.watchDemoIdx = -1;
+    sim.sensorState = level;
+    sim.dropPct = dropPct;
+    sim.gasKohm = gasKohm;
+    sim.watchMode = 'detect';
+    renderWatchLive();
+    const lvText = level === 3 ? '위험' : '주의';
+    logBle('ev', `<b>EVENT OPEN</b> (20B) seq=${nextSeq} · ${lvText} · drop=${dropPct.toFixed(1)}% → 1.5s 스플래시 · 폰 진동 ${VIB_COUNT[sim.alertStrength - 1]}회`);
+
+    const newEv = {
+      seq: nextSeq++, ago: '방금 전', time: '2026-12-15 16:02:10', level, peak: dropPct,
+      baseOhm: 60111, label: '', place: '경기도 시흥시 (예시 주소)', demo: false,
+      drops: level === 3 ? [0.2, 24.5, 68.0, 90.5, 86.1, 61.4] : [0.4, 5.2, 11.4, dropPct, 9.8, 6.1]
+    };
+    if (sim.connected) {
+      sim.events.unshift(newEv);
+      sim.detailSeq = newEv.seq;
+    } else {
+      logBle('ev', '<b>OFFLINE BUFFER</b> 폰 미연결 상태 — 워치 원형 버퍼(cap 64)에 보관');
+    }
+    renderPhone();
+
+    sim.splashTimer = setTimeout(() => {
+      sim.watchMode = 'card';
+      sim.watchCardOpts = {
+        mode: 'card', grad: level === 3 ? 'danger' : 'caution',
+        icon: level === 3 ? 'triangle-alert' : 'wind',
+        name: '새로운 냄새', sub: `${lvText} · 가스 저항 ${Math.round(dropPct)}% 하락`, demo: false
+      };
+      renderWatchLive();
+    }, 1500);
+  }
+
+  function evTitle(ev) { return ev.demo ? (DEMO_SCENES[ev.demoScene]?.name || '시연') : '새로운 냄새'; }
+  function evBadge(ev) {
+    const txt = ev.level === 3 ? '위험' : ev.level === 2 ? '주의' : '일상';
+    return `<span class="syn-lv lv${ev.level}">${txt}</span>${ev.demo ? ' <span class="syn-tag-demo">시연</span>' : ''}`;
+  }
+  function drawTraceSvg(drops) {
+    if (!drops?.length) return '<p style="margin:0;font-size:11px;color:#7A7A7A;">시연 이벤트는 측정 그래프가 없습니다</p>';
+    const W = 260, H = 110, L = 28, R = 8, T = 8, B = 18;
+    const maxY = Math.max(20, Math.ceil(Math.max(...drops) / 10) * 10);
+    const x = (i) => L + (W - L - R) * (drops.length === 1 ? 0 : i / (drops.length - 1));
+    const y = (v) => T + (H - T - B) * (1 - v / maxY);
+    const pts = drops.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+      <line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#D8DEE8" stroke-width="1"/>
+      <line x1="${L}" x2="${W-R}" y1="${y(maxY/2)}" y2="${y(maxY/2)}" stroke="#D8DEE8" stroke-width="1"/>
+      <line x1="${L}" x2="${W-R}" y1="${y(maxY)}" y2="${y(maxY)}" stroke="#D8DEE8" stroke-width="1"/>
+      <text x="${L-4}" y="${y(maxY)+3}" text-anchor="end" font-size="9" fill="#7A7A7A">${maxY}%</text>
+      <text x="${L-4}" y="${y(0)+3}" text-anchor="end" font-size="9" fill="#7A7A7A">0%</text>
+      <polyline fill="none" stroke="#141A19" stroke-width="1.8" points="${pts}"/>
+    </svg>`;
+  }
+
+  function renderPhone() {
+    synPhone.classList.toggle('is-home', sim.page === 'home');
+    synScroll.scrollTop = 0;
+
+    if (sim.page === 'home') {
+      const stLabels = ['예열 중', '정상 작동 중', '주의 감지 중', '위험 감지 중'];
+      const connStr = sim.connected ? `Synapse-9571 연결됨 · ${stLabels[sim.sensorState]}` : '워치와 연결되어 있지 않습니다';
+      const pct = sim.connected ? sim.battery : 0;
+      const r = 75.2, c = 2 * Math.PI * r;
+      const offset = (c * (1 - pct / 100)).toFixed(1);
+      const ang = (-90 - 3.6 * pct) * Math.PI / 180;
+      const kx = (87 + r * Math.cos(ang)).toFixed(1), ky = (87 + r * Math.sin(ang)).toFixed(1);
+
+      synScroll.innerHTML = `
+        <div class="syn-top">
+          <div style="flex:1;min-width:0;">
+            <div class="syn-logo">Synapse</div>
+            <p class="syn-conn">${connStr}</p>
+          </div>
+          <button type="button" class="syn-chip" id="p-toggle-conn">${sim.connected ? '연결 끊기' : '워치 연결'}</button>
+        </div>
+        <div class="syn-ring">
+          <svg viewBox="0 0 174 174">
+            <circle cx="87" cy="87" r="87" fill="var(--ring-disc)"/>
+            <circle class="syn-ring-arc" cx="87" cy="87" r="75.2" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset}"/>
+            ${sim.connected ? `<circle cx="${kx}" cy="${ky}" r="4.5" fill="var(--ring-knob)" stroke="#FFFFFF" stroke-width="1"/>` : ''}
+          </svg>
+          <div class="syn-ring-val">${sim.connected ? `${sim.battery}<small style="font-size:11px;font-weight:400;">%</small>` : '—'}</div>
+        </div>
+        <div class="syn-quick">
+          <button type="button" data-p="settings">${lucide('bell')}<span>알림 설정</span></button>
+          <button type="button" data-p="smells">${lucide('wind')}<span>냄새 목록</span></button>
+          <button type="button" data-p="fast">${lucide('wrench')}<span>빠른 설정</span></button>
+          <button type="button" id="p-find-btn">${lucide('search')}<span>나의 찾기</span></button>
+        </div>
+        <div class="syn-sec-tit">최근 로그</div>
+        <div class="syn-hscroll">
+          ${sim.events.slice(0, 6).map((ev, i) => `
+            <button type="button" class="syn-card${i===0?' first':''}" data-p="recent">
+              <span class="syn-card-tit">${evTitle(ev)} 감지</span>
+              ${lucide(ev.demo ? DEMO_SCENES[ev.demoScene].icon : ev.level===3 ? 'triangle-alert' : 'wind', '', 28)}
+              <span>${evBadge(ev)}</span>
+              <span style="font-size:10px;">${ev.ago}</span>
+            </button>`).join('')}
+        </div>`;
+
+      document.getElementById('p-toggle-conn').addEventListener('click', () => {
+        sim.connected = !sim.connected;
+        document.getElementById('sim-ble-badge').textContent = sim.connected ? 'Synapse-9571 연결됨' : '연결 끊김 (단독 모드)';
+        document.getElementById('sim-ble-badge').className = 'badge ' + (sim.connected ? 'ok' : 'warn');
+        if (sim.connected) {
+          logBle('ctrl', '<b>BLE CONNECT</b> → SET_TIME · SYNC_FROM 재동기화');
+        } else {
+          logBle('ev', '<b>BLE DISCONNECT</b> 워치 단독 모드로 전환');
+        }
+        renderPhone();
+      });
+      document.getElementById('p-find-btn').addEventListener('click', openFindModal);
+
+    } else if (sim.page === 'recent') {
+      synScroll.innerHTML = `
+        <div class="syn-top"><span class="syn-logo accent">Synapse</span></div>
+        <h2 class="syn-ptitle">최근 로그</h2>
+        <p class="syn-psub">감지 기록을 최신순으로 보여줍니다</p>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#7A7A7A;margin-bottom:8px;">
+          <span>1–${sim.events.length} / ${sim.events.length}건</span>
+          <span id="p-csv-msg" style="color:#12733E;font-weight:700;"></span>
+          <button type="button" id="p-csv" style="background:none;border:0;text-decoration:underline;font-size:11px;cursor:pointer;color:#141A19;">CSV 내보내기</button>
+        </div>
+        ${sim.events.map((ev) => `
+          <button type="button" class="syn-log-item" data-detail="${ev.seq}">
+            <div>${lucide('clock','',11)} ${ev.ago}</div>
+            <div style="font-weight:700;margin:2px 0;">${lucide('map-pin','',11)} ${ev.place}</div>
+            <div style="margin-top:4px;">${lucide('wind','',11)} <b class="${ev.demo?'':'syn-hl'}">${evTitle(ev)}</b> 인식됨 ${evBadge(ev)}</div>
+          </button>`).join('')}
+        <div class="syn-actions"><button type="button" class="syn-btn-big" data-p="home">확인했어요</button></div>`;
+      document.getElementById('p-csv').addEventListener('click', () => {
+        const realN = sim.events.filter((e) => !e.demo).length;
+        const demoN = sim.events.length - realN;
+        document.getElementById('p-csv-msg').textContent = `${realN}건 준비 (시연 ${demoN}건 제외)`;
+      });
+      synScroll.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => {
+        sim.detailSeq = Number(b.dataset.detail);
+        sim.page = 'detail';
+        renderPhone();
+      }));
+
+    } else if (sim.page === 'detail') {
+      const ev = sim.events.find((e) => e.seq === sim.detailSeq) || sim.events[0];
+      const kindTxt = ev.demo
+        ? `${evTitle(ev)} <span class="syn-tag-demo">시연</span>`
+        : (ev.label ? `${ev.label} <span style="color:#7A7A7A;">(직접 붙인 라벨)</span>` : '새로운 냄새 <span style="color:#7A7A7A;">(종류 미판별)</span>');
+      synScroll.innerHTML = `
+        <div class="syn-top"><span class="syn-logo accent">Synapse</span></div>
+        <h2 class="syn-ptitle">상세 정보</h2>
+        <p class="syn-psub">측정된 냄새의 상세 정보를 알려드립니다</p>
+        <div style="display:flex;gap:10px;margin-bottom:14px;">
+          <span style="width:10px;border-radius:999px;background:var(--accent);flex:none;"></span>
+          <div style="font-size:11.5px;">
+            <div>${ev.ago} · <b>${ev.place}</b></div>
+            <div style="margin-top:4px;"><b class="${ev.demo?'':'syn-hl'}">${evTitle(ev)}</b> 인식됨 ${evBadge(ev)}</div>
+          </div>
+        </div>
+        <div class="syn-kv"><span class="syn-pill">냄새 종류</span><span>${kindTxt}</span></div>
+        <div class="syn-kv"><span class="syn-pill">위험도</span><span>${evBadge(ev)}</span></div>
+        ${ev.demo ? '' : `<div class="syn-kv"><span class="syn-pill">하락률</span><span>최대 ${ev.peak.toFixed(1)}% · 기준선 ${(ev.baseOhm/1000).toFixed(1)} kΩ</span></div>`}
+        <div class="syn-kv"><span class="syn-pill">시각</span><span>${ev.time}</span></div>
+        <div style="margin:12px 0;">
+          <span class="syn-pill" style="margin-bottom:8px;">변화 그래프</span>
+          <div style="background:var(--chart);border-radius:10px;padding:8px;">${drawTraceSvg(ev.drops)}</div>
+        </div>
+        <div style="margin:12px 0;">
+          <span class="syn-pill" style="margin-bottom:6px;">대처 방법</span>
+          <ul style="margin:4px 0 0;padding-left:16px;font-size:11px;">${(GUIDE[ev.level]||[]).map((t)=>`<li>${t}</li>`).join('')}</ul>
+        </div>
+        ${ev.demo ? '' : `
+          <form id="p-lbl-form" style="display:flex;gap:6px;margin-top:10px;">
+            <input id="p-lbl-in" value="${ev.label||''}" placeholder="라벨 입력 (예: 손소독제, 커피)" style="flex:1;height:32px;border:1px solid #141A19;border-radius:14px;padding:0 10px;font-size:11.5px;">
+            <button type="submit" class="syn-btn-sm">저장</button>
+          </form>
+          <p id="p-lbl-msg" style="font-size:11px;color:#12733E;margin:4px 0 0;"></p>`}
+        <div class="syn-actions"><button type="button" class="syn-btn-big" data-p="recent">이전으로 돌아가기</button></div>`;
+      const f = document.getElementById('p-lbl-form');
+      if (f) f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = document.getElementById('p-lbl-in').value.trim();
+        ev.label = v;
+        if (v && !(v in sim.smellLevels)) sim.smellLevels[v] = ev.level;
+        renderPhone();
+        const m = document.getElementById('p-lbl-msg');
+        if (m) m.textContent = v ? '저장했습니다 (냄새 목록 반영)' : '라벨을 지웠습니다';
+      });
+
+    } else if (sim.page === 'smells') {
+      const names = Object.keys(sim.smellLevels).sort((a,b) => a.localeCompare(b, 'ko'));
+      const ql = sim.smellQ.trim().toLowerCase();
+      const rows = names.filter((n) => (!ql || n.toLowerCase().includes(ql)) && (!sim.smellLv || String(sim.smellLevels[n]) === sim.smellLv));
+      synScroll.innerHTML = `
+        <div class="syn-top"><span class="syn-logo accent">Synapse</span></div>
+        <h2 class="syn-ptitle">냄새 목록</h2>
+        <p class="syn-psub">저장된 냄새를 확인할 수 있습니다</p>
+        <input id="p-sq" value="${sim.smellQ}" placeholder="냄새 이름 검색" style="width:100%;height:34px;border:1px solid #141A19;border-radius:14px;padding:0 12px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px;font-size:11px;">
+          <span>${rows.length} / 전체 ${names.length}개</span>
+          <label>위험 등급
+            <select id="p-slv" style="border:0;background:none;text-decoration:underline;font-size:11px;font-weight:700;">
+              <option value="" ${sim.smellLv===''?'selected':''}>전체</option>
+              <option value="1" ${sim.smellLv==='1'?'selected':''}>일상</option>
+              <option value="2" ${sim.smellLv==='2'?'selected':''}>주의</option>
+              <option value="3" ${sim.smellLv==='3'?'selected':''}>위험</option>
+            </select>
+          </label>
+        </div>
+        ${rows.map((n) => `
+          <div class="syn-smell-row">
+            <span>위험 등급</span>
+            <select data-sname="${n}" style="border:0;background:none;text-decoration:underline;font-weight:700;font-size:11.5px;">
+              <option value="1" ${sim.smellLevels[n]===1?'selected':''}>일상</option>
+              <option value="2" ${sim.smellLevels[n]===2?'selected':''}>주의</option>
+              <option value="3" ${sim.smellLevels[n]===3?'selected':''}>위험</option>
+            </select>
+            <span style="margin-left:auto;font-weight:600;">${n}</span>
+          </div>`).join('')}
+        <p id="p-smell-msg" style="text-align:center;font-size:11px;color:#12733E;min-height:16px;"></p>
+        <div class="syn-actions two">
+          <button type="button" class="syn-btn-big" data-p="home">나가기</button>
+          <button type="button" class="syn-btn-big" id="p-smell-save">저장</button>
+        </div>`;
+      document.getElementById('p-sq').addEventListener('input', (e) => { sim.smellQ = e.target.value; renderPhone(); document.getElementById('p-sq')?.focus(); });
+      document.getElementById('p-slv').addEventListener('change', (e) => { sim.smellLv = e.target.value; renderPhone(); });
+      synScroll.querySelectorAll('[data-sname]').forEach((s) => s.addEventListener('change', (e) => { sim.smellLevels[e.target.dataset.sname] = Number(e.target.value); }));
+      document.getElementById('p-smell-save').addEventListener('click', () => { document.getElementById('p-smell-msg').textContent = '이 폰에 저장했습니다'; });
+
+    } else if (sim.page === 'settings') {
+      synScroll.innerHTML = `
+        <div class="syn-top"><span class="syn-logo accent">Synapse</span></div>
+        <h2 class="syn-ptitle">알림 설정</h2>
+        <p class="syn-psub">${sim.connected ? '워치에 저장되는 설정입니다' : '연결하면 바꿀 수 있습니다'}</p>
+        <div style="text-align:center;font-size:12px;font-weight:700;margin-bottom:6px;">알람 임계값</div>
+        <div class="syn-steps">
+          ${SENSITIVITY.map((v) => `<button type="button" class="syn-step-btn ${sim.thresholdPct===v?'on':''}" data-sthr="${v}">${v}%</button>`).join('')}
+        </div>
+        <p style="text-align:center;font-size:10.5px;color:#7A7A7A;margin:4px 0 14px;">주의 ${sim.thresholdPct}% · 위험 ${sim.thresholdPct*2}% 하락</p>
+        <div style="text-align:center;font-size:12px;font-weight:700;margin-bottom:6px;">알림 강도 (폰 진동)</div>
+        ${[1,2,3,4].map((lv) => `<button type="button" class="syn-opt ${sim.alertStrength===lv?'on':''}" data-salert="${lv}">${lv} (진동 ${VIB_COUNT[lv-1]}회)</button>`).join('')}
+        <p id="p-cfg-msg" style="text-align:center;font-size:11px;color:#12733E;min-height:16px;margin-top:6px;"></p>
+        <div class="syn-actions two">
+          <button type="button" class="syn-btn-big" data-p="home">나가기</button>
+          <button type="button" class="syn-btn-big" id="p-cfg-save">저장</button>
+        </div>`;
+      synScroll.querySelectorAll('[data-sthr]').forEach((b) => b.addEventListener('click', () => { sim.thresholdPct = Number(b.dataset.sthr); renderPhone(); }));
+      synScroll.querySelectorAll('[data-salert]').forEach((b) => b.addEventListener('click', () => { sim.alertStrength = Number(b.dataset.salert); renderPhone(); }));
+      document.getElementById('p-cfg-save').addEventListener('click', () => {
+        logBle('ctrl', `<b>CONFIG WRITE (4B)</b> threshold=${sim.thresholdPct}%, strength=${sim.alertStrength}`);
+        document.getElementById('p-cfg-msg').textContent = '워치에 저장했습니다';
+      });
+
+    } else if (sim.page === 'fast') {
+      synScroll.innerHTML = `
+        <div class="syn-top"><span class="syn-logo accent">Synapse</span></div>
+        <h2 class="syn-ptitle">빠른 설정</h2>
+        <p class="syn-psub">워치 연결과 시연 화면을 다룹니다</p>
+        <div style="text-align:center;font-size:18px;font-weight:600;margin-top:10px;">${sim.watchName}</div>
+        <div style="text-align:center;font-size:11px;color:#7A7A7A;">${sim.connected ? 'Synapse-9571 · 연결됨' : '연결 안 됨'}</div>
+        <div style="width:104px;height:104px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;margin:14px auto;">
+          ${lucide('watch','',52)}
+        </div>
+        <div class="syn-tiles">
+          <div class="syn-tile"><span>배터리 상태</span><strong style="font-size:16px;">${sim.connected ? sim.battery+'%' : '—'}</strong></div>
+          <button type="button" class="syn-tile" id="p-open-demo"><span>시연 띄우기</span>${lucide('sparkles','',20)}</button>
+        </div>
+        <div class="syn-actions"><button type="button" class="syn-btn-big" data-p="home">나가기</button></div>`;
+      document.getElementById('p-open-demo').addEventListener('click', openDemoSheet);
+    }
+
+    synScroll.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => {
+      sim.page = b.dataset.p;
+      renderPhone();
+    }));
+  }
+
+  function openFindModal() {
+    sim.finding = true;
+    logBle('ctrl', '<b>CONTROL FIND_ME(1)</b> → 워치 «여기 있어요!» 화면 깜빡임');
+    synModal.innerHTML = `
+      <h3 style="margin:0 0 18px;font-size:16px;">나의 찾기</h3>
+      <div style="margin:26px 0;">${lucide('bell-ring','syn-bell-anim',74)}</div>
+      <p style="font-size:15px;font-weight:700;margin:0 0 24px;">워치 화면에 «여기 있어요!»를 띄웠어요</p>
+      <button type="button" class="syn-btn-big" id="p-find-stop">중지하기</button>`;
+    synOverlay.hidden = false;
+    document.getElementById('p-find-stop').addEventListener('click', () => {
+      sim.finding = false;
+      synOverlay.hidden = true;
+      logBle('ctrl', '<b>CONTROL FIND_ME(0)</b> → 중지');
+    });
+  }
+
+  function openDemoSheet() {
+    synModal.innerHTML = `
+      <h3 style="margin:0 0 12px;font-size:16px;">시연 화면 선택</h3>
+      <div style="text-align:left;">
+        ${Object.entries(DEMO_SCENES).map(([id, s]) => `
+          <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #EFEFEF;">
+            <span style="width:32px;height:32px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;">${lucide(s.icon,'',16)}</span>
+            <span style="flex:1;font-weight:600;font-size:12px;">${s.name}</span>
+            <button type="button" class="syn-btn-sm" data-pick-demo="${id}">워치에 띄우기</button>
+          </div>`).join('')}
+      </div>
+      <button type="button" class="syn-btn-big" id="p-sheet-close" style="margin-top:14px;">닫기</button>`;
+    synOverlay.hidden = false;
+    synModal.querySelectorAll('[data-pick-demo]').forEach((b) => b.addEventListener('click', () => {
+      const id = Number(b.dataset.pickDemo);
+      const s = DEMO_SCENES[id];
+      sim.watchDemoIdx = id - 1;
+      sim.watchMode = 'card';
+      sim.watchCardOpts = { mode: 'card', grad: s.grad, icon: s.icon, name: s.name, sub: '', demo: true };
+      sim.events.unshift({ seq: nextSeq++, ago: '방금 전', time: '2026-12-15 16:02:20', level: 2, peak: 0, baseOhm: 58000, label: '', place: '경기도 시흥시 (예시 주소)', demo: true, demoScene: id, drops: [] });
+      synOverlay.hidden = true;
+      logBle('ctrl', `<b>CONTROL DEMO(${id})</b> → 워치 «시연» ${s.name} 카드 + 앱 로그 추가`);
+      renderWatchLive();
+      renderPhone();
+    }));
+    document.getElementById('p-sheet-close').addEventListener('click', () => { synOverlay.hidden = true; });
+  }
+
+  document.getElementById('sim-ethanol').addEventListener('click', () => triggerDetection(3, 90.5, 5.7));
+  document.getElementById('sim-caution').addEventListener('click', () => triggerDetection(2, 14.2, 50.8));
+  document.getElementById('sim-reset-watch').addEventListener('click', () => {
+    if (sim.splashTimer) { clearTimeout(sim.splashTimer); sim.splashTimer = null; }
+    sim.watchMode = sim.watchMode === 'warm' ? 'idle' : 'warm';
+    sim.sensorState = sim.watchMode === 'warm' ? 0 : 1;
+    logBle('ctrl', sim.watchMode === 'warm' ? '<b>STATE</b> 예열 중 화면' : '<b>STATE</b> 대기 화면');
+    renderWatchLive();
+    renderPhone();
+  });
+  document.getElementById('w-prev-demo').addEventListener('click', () => stepDemo(-1));
+  document.getElementById('w-next-demo').addEventListener('click', () => stepDemo(1));
+  document.getElementById('w-boot').addEventListener('click', () => {
+    if (sim.watchMode === 'card' && sim.watchDemoIdx < 0) watchAck();
+    else stepDemo(1);
+  });
+
+  logBle('ctrl', '<b>INFO (16B)</b> proto=1 · store_id=0x562222DF · cap=64');
+  logBle('ctrl', '<b>SET_TIME</b> KST 2026-12-15 동기화 완료');
+  renderWatchLive();
+  renderPhone();
+
+  /* ===== 5. Slide 4 실측 CSV 인터랙티브 차트 ===== */
+  const MEAS = {"apple": {"label": "사과 1회차 (1 cm · 30초)", "baseGas": 58652, "baseHum": 40.3, "pts": [{"t": 0.0, "drop": -0.2, "allow": 0.0, "excess": -0.2, "hum": 39.7, "gas": 58756}, {"t": 3.0, "drop": -0.6, "allow": 0.0, "excess": -0.6, "hum": 39.4, "gas": 59000}, {"t": 6.0, "drop": -1.3, "allow": 0.0, "excess": -1.3, "hum": 39.4, "gas": 59411}, {"t": 9.0, "drop": -0.7, "allow": 0.7, "excess": -1.4, "hum": 40.7, "gas": 59081}, {"t": 12.0, "drop": -0.5, "allow": 0.7, "excess": -1.2, "hum": 40.6, "gas": 58918}, {"t": 15.0, "drop": -0.2, "allow": 3.1, "excess": -3.3, "hum": 41.9, "gas": 58797}, {"t": 18.0, "drop": 0.0, "allow": 3.1, "excess": -3.1, "hum": 41.3, "gas": 58635}, {"t": 21.0, "drop": 1.3, "allow": 5.0, "excess": -3.7, "hum": 42.8, "gas": 57919}, {"t": 24.0, "drop": 2.0, "allow": 5.0, "excess": -3.0, "hum": 41.8, "gas": 57489}, {"t": 27.0, "drop": 2.6, "allow": 5.1, "excess": -2.5, "hum": 42.9, "gas": 57105}, {"t": 30.0, "drop": 3.3, "allow": 5.1, "excess": -1.8, "hum": 42.4, "gas": 56725}, {"t": 33.0, "drop": 4.9, "allow": 9.3, "excess": -4.4, "hum": 45.0, "gas": 55761}, {"t": 36.0, "drop": 7.1, "allow": 11.6, "excess": -4.6, "hum": 46.1, "gas": 54514}, {"t": 39.0, "drop": 7.1, "allow": 11.6, "excess": -4.5, "hum": 44.0, "gas": 54480}, {"t": 42.0, "drop": 6.2, "allow": 11.6, "excess": -5.5, "hum": 41.9, "gas": 55042}, {"t": 45.0, "drop": 6.0, "allow": 11.6, "excess": -5.7, "hum": 43.9, "gas": 55149}, {"t": 48.0, "drop": 5.5, "allow": 11.6, "excess": -6.1, "hum": 43.2, "gas": 55399}, {"t": 51.1, "drop": 8.7, "allow": 19.1, "excess": -10.4, "hum": 49.9, "gas": 53523}, {"t": 54.1, "drop": 15.0, "allow": 30.6, "excess": -15.6, "hum": 55.6, "gas": 49835}, {"t": 57.1, "drop": 20.8, "allow": 30.6, "excess": -9.8, "hum": 52.9, "gas": 46461}, {"t": 60.1, "drop": 20.5, "allow": 30.6, "excess": -10.1, "hum": 49.1, "gas": 46613}, {"t": 63.1, "drop": 21.4, "allow": 30.6, "excess": -9.2, "hum": 53.4, "gas": 46110}, {"t": 66.1, "drop": 20.5, "allow": 30.6, "excess": -10.1, "hum": 46.1, "gas": 46613}, {"t": 69.1, "drop": 16.1, "allow": 30.6, "excess": -14.5, "hum": 43.0, "gas": 49231}, {"t": 72.1, "drop": 14.2, "allow": 30.6, "excess": -16.4, "hum": 43.2, "gas": 50334}, {"t": 75.1, "drop": 11.8, "allow": 30.6, "excess": -18.8, "hum": 41.3, "gas": 51707}, {"t": 78.1, "drop": 9.3, "allow": 30.6, "excess": -21.3, "hum": 40.6, "gas": 53189}, {"t": 81.1, "drop": 8.9, "allow": 30.6, "excess": -21.7, "hum": 41.5, "gas": 53422}, {"t": 84.1, "drop": 7.5, "allow": 30.6, "excess": -23.1, "hum": 40.2, "gas": 54237}, {"t": 87.1, "drop": 5.4, "allow": 30.6, "excess": -25.2, "hum": 39.8, "gas": 55507}, {"t": 90.1, "drop": 5.1, "allow": 30.6, "excess": -25.5, "hum": 39.6, "gas": 55652}, {"t": 93.1, "drop": 4.1, "allow": 30.6, "excess": -26.6, "hum": 40.1, "gas": 56276}, {"t": 96.1, "drop": 3.7, "allow": 30.6, "excess": -26.9, "hum": 40.2, "gas": 56462}, {"t": 99.1, "drop": 3.0, "allow": 30.6, "excess": -27.6, "hum": 39.4, "gas": 56876}, {"t": 102.1, "drop": 3.5, "allow": 30.6, "excess": -27.1, "hum": 40.7, "gas": 56612}, {"t": 105.1, "drop": 2.6, "allow": 30.6, "excess": -28.0, "hum": 39.8, "gas": 57105}, {"t": 108.1, "drop": 2.5, "allow": 30.6, "excess": -28.1, "hum": 39.3, "gas": 57181}], "note": "가스 저항 최저 -21.4% 기록. 그러나 습도도 +15.3%p 동시 상승해 보정 초과값(excess)은 -0.2% 이하 → 오알림 0건"}, "coffee": {"label": "시판 액체 커피 3회차 (1 cm · 60초)", "baseGas": 59103, "baseHum": 40.2, "pts": [{"t": 0.0, "drop": 0.2, "allow": 0.0, "excess": 0.2, "hum": 40.2, "gas": 59000}, {"t": 3.0, "drop": -0.2, "allow": 0.0, "excess": -0.2, "hum": 39.9, "gas": 59204}, {"t": 6.0, "drop": -0.2, "allow": 0.0, "excess": -0.2, "hum": 40.0, "gas": 59246}, {"t": 9.0, "drop": -0.5, "allow": 0.0, "excess": -0.5, "hum": 39.9, "gas": 59411}, {"t": 12.0, "drop": -0.9, "allow": 0.0, "excess": -0.9, "hum": 39.6, "gas": 59618}, {"t": 15.0, "drop": -0.3, "allow": 0.0, "excess": -0.3, "hum": 39.7, "gas": 59287}, {"t": 18.0, "drop": 0.0, "allow": 0.0, "excess": 0.0, "hum": 39.9, "gas": 59081}, {"t": 21.0, "drop": 1.7, "allow": 7.2, "excess": -5.6, "hum": 43.8, "gas": 58116}, {"t": 24.0, "drop": 4.0, "allow": 12.5, "excess": -8.6, "hum": 46.5, "gas": 56763}, {"t": 27.0, "drop": 5.5, "allow": 15.7, "excess": -10.1, "hum": 48.0, "gas": 55834}, {"t": 30.0, "drop": 7.9, "allow": 18.5, "excess": -10.6, "hum": 49.4, "gas": 54445}, {"t": 33.0, "drop": 9.2, "allow": 18.9, "excess": -9.7, "hum": 49.6, "gas": 53658}, {"t": 36.0, "drop": 9.4, "allow": 18.9, "excess": -9.4, "hum": 47.9, "gas": 53523}, {"t": 39.0, "drop": 9.9, "allow": 20.7, "excess": -10.7, "hum": 50.5, "gas": 53222}, {"t": 42.0, "drop": 10.8, "allow": 20.7, "excess": -9.8, "hum": 49.6, "gas": 52697}, {"t": 45.0, "drop": 10.1, "allow": 20.7, "excess": -10.6, "hum": 48.1, "gas": 53123}, {"t": 48.0, "drop": 9.4, "allow": 20.7, "excess": -11.2, "hum": 47.5, "gas": 53523}, {"t": 51.1, "drop": 9.9, "allow": 20.7, "excess": -10.7, "hum": 49.4, "gas": 53222}, {"t": 54.1, "drop": 9.2, "allow": 20.7, "excess": -11.5, "hum": 48.1, "gas": 53658}, {"t": 57.1, "drop": 10.1, "allow": 20.7, "excess": -10.6, "hum": 49.6, "gas": 53123}, {"t": 60.1, "drop": 9.0, "allow": 20.7, "excess": -11.7, "hum": 47.0, "gas": 53793}, {"t": 63.1, "drop": 7.9, "allow": 20.7, "excess": -12.7, "hum": 46.2, "gas": 54410}, {"t": 66.1, "drop": 8.2, "allow": 20.7, "excess": -12.5, "hum": 48.2, "gas": 54272}, {"t": 69.1, "drop": 9.5, "allow": 21.8, "excess": -12.4, "hum": 51.1, "gas": 53489}, {"t": 72.1, "drop": 8.9, "allow": 21.8, "excess": -13.0, "hum": 47.9, "gas": 53861}, {"t": 75.1, "drop": 7.3, "allow": 21.8, "excess": -14.5, "hum": 45.0, "gas": 54759}, {"t": 78.1, "drop": 6.0, "allow": 21.8, "excess": -15.8, "hum": 44.8, "gas": 55544}, {"t": 81.1, "drop": 4.2, "allow": 21.8, "excess": -17.6, "hum": 43.1, "gas": 56612}, {"t": 84.1, "drop": 3.0, "allow": 21.8, "excess": -18.9, "hum": 42.4, "gas": 57335}, {"t": 87.1, "drop": 2.4, "allow": 21.8, "excess": -19.4, "hum": 42.0, "gas": 57684}, {"t": 90.1, "drop": 1.7, "allow": 21.8, "excess": -20.1, "hum": 41.8, "gas": 58076}, {"t": 93.1, "drop": 0.9, "allow": 21.8, "excess": -21.0, "hum": 41.6, "gas": 58595}, {"t": 96.1, "drop": 0.4, "allow": 21.8, "excess": -21.4, "hum": 41.4, "gas": 58837}, {"t": 99.1, "drop": 0.1, "allow": 21.8, "excess": -21.7, "hum": 41.4, "gas": 59041}, {"t": 102.1, "drop": 0.2, "allow": 21.8, "excess": -21.7, "hum": 41.3, "gas": 59000}, {"t": 105.1, "drop": -0.4, "allow": 21.8, "excess": -22.2, "hum": 41.3, "gas": 59328}, {"t": 108.1, "drop": -0.9, "allow": 21.8, "excess": -22.7, "hum": 41.1, "gas": 59618}], "note": "가스 저항 최저 -10.8% 기록. 습도 +10.9%p 상승으로 설명되어 보정 초과값 0.2% 이하 → 모든 민감도에서 0건"}, "ethanol": {"label": "에탄올 1회차 (1 cm · 30초, 손소독제 대체)", "baseGas": 60111, "baseHum": 40.3, "pts": [{"t": 0.0, "drop": -0.5, "allow": 0.2, "excess": -0.7, "hum": 40.4, "gas": 60420}, {"t": 3.0, "drop": -0.1, "allow": 0.4, "excess": -0.5, "hum": 40.5, "gas": 60165}, {"t": 6.0, "drop": 0.3, "allow": 0.4, "excess": -0.2, "hum": 40.5, "gas": 59953}, {"t": 9.0, "drop": -0.2, "allow": 0.4, "excess": -0.6, "hum": 40.4, "gas": 60207}, {"t": 12.0, "drop": -0.4, "allow": 0.4, "excess": -0.9, "hum": 40.4, "gas": 60377}, {"t": 15.0, "drop": -0.1, "allow": 0.4, "excess": -0.5, "hum": 40.5, "gas": 60165}, {"t": 18.0, "drop": 0.1, "allow": 0.4, "excess": -0.4, "hum": 40.2, "gas": 60080}, {"t": 21.0, "drop": 0.3, "allow": 0.4, "excess": -0.2, "hum": 40.5, "gas": 59953}, {"t": 24.0, "drop": 26.4, "allow": 1.7, "excess": 24.7, "hum": 41.1, "gas": 44245}, {"t": 27.0, "drop": 90.5, "allow": 25.1, "excess": 65.4, "hum": 52.9, "gas": 5685}, {"t": 30.0, "drop": 90.5, "allow": 34.1, "excess": 56.5, "hum": 57.4, "gas": 5685}, {"t": 33.0, "drop": 90.5, "allow": 37.5, "excess": 53.0, "hum": 59.1, "gas": 5685}, {"t": 36.0, "drop": 90.5, "allow": 40.0, "excess": 50.6, "hum": 60.3, "gas": 5685}, {"t": 39.0, "drop": 90.5, "allow": 42.0, "excess": 48.6, "hum": 61.3, "gas": 5685}, {"t": 42.0, "drop": 90.5, "allow": 43.5, "excess": 47.0, "hum": 62.1, "gas": 5685}, {"t": 45.0, "drop": 90.5, "allow": 45.0, "excess": 45.5, "hum": 62.8, "gas": 5685}, {"t": 48.0, "drop": 90.5, "allow": 46.6, "excess": 44.0, "hum": 63.6, "gas": 5685}, {"t": 51.1, "drop": 90.5, "allow": 48.0, "excess": 42.6, "hum": 64.3, "gas": 5685}, {"t": 54.1, "drop": 90.5, "allow": 49.2, "excess": 41.4, "hum": 64.9, "gas": 5685}, {"t": 57.1, "drop": 90.5, "allow": 50.3, "excess": 40.2, "hum": 65.5, "gas": 5685}, {"t": 60.1, "drop": 90.5, "allow": 51.4, "excess": 39.2, "hum": 66.0, "gas": 5685}, {"t": 63.1, "drop": 90.5, "allow": 52.3, "excess": 38.2, "hum": 66.5, "gas": 5685}, {"t": 66.1, "drop": 90.5, "allow": 52.3, "excess": 38.2, "hum": 59.3, "gas": 5685}, {"t": 69.1, "drop": 90.5, "allow": 52.3, "excess": 38.2, "hum": 56.2, "gas": 5685}, {"t": 72.1, "drop": 90.5, "allow": 52.3, "excess": 38.2, "hum": 52.4, "gas": 5685}, {"t": 75.1, "drop": 88.7, "allow": 52.3, "excess": 36.4, "hum": 50.2, "gas": 6780}, {"t": 78.1, "drop": 87.1, "allow": 52.3, "excess": 34.8, "hum": 49.0, "gas": 7728}, {"t": 81.1, "drop": 85.6, "allow": 52.3, "excess": 33.3, "hum": 48.3, "gas": 8628}, {"t": 84.1, "drop": 83.8, "allow": 52.3, "excess": 31.5, "hum": 47.5, "gas": 9712}, {"t": 87.1, "drop": 82.8, "allow": 52.3, "excess": 30.5, "hum": 47.0, "gas": 10353}, {"t": 90.1, "drop": 82.3, "allow": 52.3, "excess": 30.1, "hum": 46.9, "gas": 10610}, {"t": 93.1, "drop": 80.9, "allow": 52.3, "excess": 28.7, "hum": 46.4, "gas": 11453}, {"t": 96.1, "drop": 79.5, "allow": 52.3, "excess": 27.2, "hum": 46.1, "gas": 12322}, {"t": 99.1, "drop": 77.3, "allow": 52.3, "excess": 25.0, "hum": 45.6, "gas": 13637}, {"t": 102.1, "drop": 76.3, "allow": 52.3, "excess": 24.0, "hum": 45.3, "gas": 14267}, {"t": 105.1, "drop": 75.5, "allow": 52.3, "excess": 23.2, "hum": 45.0, "gas": 14750}, {"t": 108.1, "drop": 74.1, "allow": 52.3, "excess": 21.8, "hum": 44.8, "gas": 15545}, {"t": 111.1, "drop": 73.4, "allow": 52.3, "excess": 21.1, "hum": 45.0, "gas": 16000}, {"t": 114.1, "drop": 72.3, "allow": 52.3, "excess": 20.0, "hum": 44.4, "gas": 16649}, {"t": 117.1, "drop": 70.9, "allow": 52.3, "excess": 18.6, "hum": 44.1, "gas": 17482}, {"t": 120.1, "drop": 68.6, "allow": 52.3, "excess": 16.3, "hum": 43.7, "gas": 18890}, {"t": 123.1, "drop": 66.8, "allow": 37.9, "excess": 28.9, "hum": 43.5, "gas": 19969}, {"t": 126.1, "drop": 66.2, "allow": 31.7, "excess": 34.5, "hum": 43.4, "gas": 20311}, {"t": 129.1, "drop": 66.2, "allow": 24.1, "excess": 42.0, "hum": 43.3, "gas": 20330}, {"t": 132.1, "drop": 66.0, "allow": 19.7, "excess": 46.3, "hum": 43.3, "gas": 20447}, {"t": 135.1, "drop": 64.2, "allow": 17.4, "excess": 46.8, "hum": 43.0, "gas": 21498}, {"t": 138.1, "drop": 62.3, "allow": 16.0, "excess": 46.4, "hum": 42.9, "gas": 22639}, {"t": 141.1, "drop": 60.5, "allow": 14.3, "excess": 46.2, "hum": 42.7, "gas": 23752}, {"t": 144.1, "drop": 60.5, "allow": 13.4, "excess": 47.2, "hum": 42.6, "gas": 23726}, {"t": 147.1, "drop": 59.4, "allow": 13.2, "excess": 46.3, "hum": 42.5, "gas": 24376}], "note": "3초 만에 측정 하한 5,685 Ω(-90.5%) 도달. 습도 보정(2×ΔH)을 빼도 초과 하락률 65.4% → 즉시 위험 판정"}};
+  const measSvg = document.getElementById('meas-svg');
+  const measVerdict = document.getElementById('meas-verdict');
+  const measNote = document.getElementById('meas-note');
+  let curSub = 'apple';
+  let curThr = 10;
+
+  function renderMeasChart() {
+    const item = MEAS[curSub];
+    const pts = item.pts;
+    const W = 920, H = 264, L = 52, R = 20, T = 24, B = 32;
+    const maxT = pts[pts.length - 1].t;
+    const minY = -20, maxY = 100;
+    const x = (t) => L + (W - L - R) * (t / maxT);
+    const y = (v) => T + (H - T - B) * (1 - (v - minY) / (maxY - minY));
+
+    const yTicks = [-20, 0, 20, 40, 60, 80, 100].map((v) =>
+      `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-width="${v===0?1.3:0.8}" stroke-dasharray="${v===0?'':'3 3'}"/>
+       <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}%</text>`).join('');
+    const xTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+      const tv = Math.round(maxT * f);
+      return `<text x="${x(tv)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--muted)">${tv}s</text>`;
+    }).join('');
+
+    const pathOf = (key) => pts.map((p, i) => (i === 0 ? 'M ' : 'L ') + x(p.t).toFixed(1) + ' ' + y(Math.max(minY, Math.min(maxY, p[key]))).toFixed(1)).join(' ');
+    const thrC = curThr, thrD = curThr * 2;
+
+    /* 2회 연속 확인 판정 시뮬레이션 */
+    let consec = 0, opened = false, maxLvl = 0;
+    pts.forEach((p) => {
+      if (p.excess >= thrC) {
+        consec++;
+        if (consec >= 2) {
+          opened = true;
+          maxLvl = Math.max(maxLvl, p.excess >= thrD ? 3 : 2);
+        }
+      } else consec = 0;
+    });
+
+    if (maxLvl === 3) {
+      measVerdict.className = 'badge danger';
+      measVerdict.textContent = `판정: 위험 감지 (초과 ${Math.max(...pts.map(p=>p.excess)).toFixed(1)}% ≥ ${thrD}%)`;
+    } else if (maxLvl === 2) {
+      measVerdict.className = 'badge warn';
+      measVerdict.textContent = `판정: 주의 감지 (≥ ${thrC}%)`;
+    } else {
+      measVerdict.className = 'badge ok';
+      measVerdict.textContent = `판정: 오알림 0건 (최대 초과 ${Math.max(...pts.map(p=>p.excess)).toFixed(1)}% < ${thrC}%)`;
+    }
+    measNote.textContent = `${item.label} · 기준선 ${item.baseGas.toLocaleString()} Ω (습도 ${item.baseHum}%) — ${item.note}`;
+
+    measSvg.innerHTML = `
+      ${yTicks}${xTicks}
+      <line x1="${L}" x2="${W-R}" y1="${y(thrC)}" y2="${y(thrC)}" stroke="var(--warning)" stroke-width="1.4" stroke-dasharray="6 4"/>
+      <text x="${W-R-4}" y="${y(thrC)-5}" text-anchor="end" font-size="10.5" font-weight="700" fill="var(--warning)">주의 임계 ${thrC}%</text>
+      <line x1="${L}" x2="${W-R}" y1="${y(thrD)}" y2="${y(thrD)}" stroke="var(--danger)" stroke-width="1.4" stroke-dasharray="6 4"/>
+      <text x="${W-R-4}" y="${y(thrD)-5}" text-anchor="end" font-size="10.5" font-weight="700" fill="var(--danger)">위험 임계 ${thrD}%</text>
+      <path d="${pathOf('drop')}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/>
+      <path d="${pathOf('allow')}" fill="none" stroke="var(--success)" stroke-width="2"/>
+      <path d="${pathOf('excess')}" fill="none" stroke="var(--primary)" stroke-width="2.8"/>
+      <g transform="translate(${L+8}, 8)">
+        <line x1="0" y1="6" x2="20" y2="6" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/>
+        <text x="26" y="10" font-size="11" fill="var(--text)">원시 하락률(drop)</text>
+        <line x1="150" y1="6" x2="170" y2="6" stroke="var(--success)" stroke-width="2"/>
+        <text x="176" y="10" font-size="11" fill="var(--text)">습도 허용폭(2×ΔH)</text>
+        <line x1="316" y1="6" x2="336" y2="6" stroke="var(--primary)" stroke-width="2.8"/>
+        <text x="342" y="10" font-size="11" font-weight="700" fill="var(--primary)">보정 초과(excess)</text>
+      </g>`;
+  }
+
+  document.getElementById('meas-sub-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sub]');
+    if (!b) return;
+    curSub = b.dataset.sub;
+    document.querySelectorAll('#meas-sub-tabs .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+    renderMeasChart();
+  });
+  document.getElementById('meas-thr-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-thr]');
+    if (!b) return;
+    curThr = Number(b.dataset.thr);
+    document.querySelectorAll('#meas-thr-tabs .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+    renderMeasChart();
+  });
+  renderMeasChart();
+
+  /* ===== 6. Slide 6 코딩 워크플로우 플레이어 ===== */
+  const CW_STEPS = [
+    { no: 'STEP 1 / 6', tx: '/grill-me 인터뷰 설계 (2026-12-14 07:20): 모호한 졸업과제 요구를 역질문으로 좁혀 7대 설계 결정을 확정했습니다.', title: '1. /grill-me 인터뷰 기반 요구 확정', items: ['워치 단독 판정 (폰 미연결 시에도 화면 경고)', '표시의 정직성: 실감지에 가스명/ppm 미표기, 시연 모드 분리', '진동 모터 부재 확인 → «알림 강도 1~4(폰 진동 패턴)»로 재정의'] },
+    { no: 'STEP 2 / 6', tx: '문서 하네스 & 단일 원본 고정: CLAUDE.md · PLAN.md · DESIGN.md · docs/ble-protocol.md 를 코드보다 먼저 작성했습니다.', title: '2. 문서 하네스 & 프로토콜 단일 원본', items: ['ble-protocol.md v1 ↔ config.h ↔ app/config.js 상수 동기화 규칙', 'PLAN.md 한 곳에 성공 기준 S1~S10 및 실행·평가 기록 통합', '전역 지침 기반 KST 표기 · 파비콘(wind) · 다크/스크롤 규율 적용'] },
+    { no: 'STEP 3 / 6', tx: 'Bring-up 실측 → 데이터 기반 판정: 추정값 없이 env:bringup 시리얼 CSV(97분)를 JavaScript로 재생해 기본 임계 10%를 확정했습니다.', title: '3. 실측 CSV 우선 & JS 재생 검증', items: ['I2C 7개 장치 실측 스캔 (BME690 0x76 확인) 및 25분 예열 곡선 관측', '사과·커피·에탄올·락스 실측 후 «습도 보정 허용폭» 알고리즘 도출', 'firmware/src/watch/detect.cpp에 이식 및 에탄올 783초 자가 회복 확인'] },
+    { no: 'STEP 4 / 6', tx: 'Figma MCP → 워치 LVGL & 무빌드 PWA 구현: 학생 Figma «졸작» 6개 노드를 직접 읽어 토큰·폰트·아이콘을 정밀 구현했습니다.', title: '4. Figma MCP 연동 UI · 펌웨어 동시 구축', items: ['tools/gen-fonts.mjs로 Noto Sans KR + Lucide 1.52.0 → LVGL C 폰트 생성', '빌드 도구 없는 순수 Vanilla PWA + Paperlogy OFL + IndexedDB 구현', 'GitHub Actions(.github/workflows/pages.yml)로 HTTPS 자동 배포'] },
+    { no: 'STEP 5 / 6', tx: '3중 검증 루프: 모의 GATT(50건·빈틈) → 헤드리스 Chrome(?mock=1, 375px 넘침 0) → Android Chrome + 워치 실기기 검증.', title: '5. 모의 · 헤드리스 · 실기기 3중 검증', items: ['수신 직렬화 경합 버그를 모의 GATT 테스트 중 조기 발견·수정', '375×812 / 402×874 콘솔 오류 0 · Paperlogy 폰트 로드 · CSV BOM 확인', 'Android Chrome에서 Pages 주소 실연결 · 에탄올 위험 감지·라벨 등록 통과'] },
+    { no: 'STEP 6 / 6', tx: 'handoff.md 계승 & Constraints 시스템화: Claude Code ↔ Codex ↔ Antigravity 간 무손실 인계 및 반복 오류 방어.', title: '6. handoff.md 인계 & Constraints 재발 차단', items: ['C:\\pio · C:\\pio\\b · -j 1 빌드 규칙을 CLAUDE.md Constraints에 영구 고정', 'GFX 1.6.9 버전 고정 및 FT3168 TP_INT 인터럽트 읽기 전환', '세션 종료 시마다 handoff.md를 갱신해 다음 모델이 즉시 이어받기 가능'] },
+  ];
+  const cwSvg = document.getElementById('cw-svg');
+  const cwNo = document.getElementById('cw-step-no');
+  const cwTx = document.getElementById('cw-step-tx');
+  const cwDots = document.getElementById('cw-dots');
+  const cwDetail = document.getElementById('cw-detail');
+  const cwPlayTxt = document.getElementById('cw-play-txt');
+  let cwCur = 0, cwTimer = null;
+  for (let i = 0; i < CW_STEPS.length; i++) cwDots.appendChild(document.createElement('span'));
+
+  function renderCw(step) {
+    cwCur = step;
+    if (step === 0) {
+      cwSvg.classList.remove('wf-playing');
+      cwSvg.querySelectorAll('[data-step]').forEach((el) => el.classList.remove('on'));
+      cwNo.textContent = '전체 보기';
+      cwTx.textContent = '각 단계 노드를 클릭하거나 재생하면 실제 산출물·커밋·트러블슈팅 기록을 확인할 수 있습니다.';
+      cwDetail.innerHTML = '<h2>전체 6단계 요약 — 기획(Grill) → 단일 원본(Protocol) → 실측(CSV) → UI/펌웨어(Figma MCP) → 3중 검증 → 인계(handoff.md)</h2><p style="margin:0;">추정값을 코드에 박지 않고 실측 데이터와 모의/헤드리스/실기기 검증으로 닫힌 루프를 유지했습니다.</p>';
+    } else {
+      cwSvg.classList.add('wf-playing');
+      cwSvg.querySelectorAll('[data-step]').forEach((el) => {
+        const list = el.dataset.step.split(',').map(Number);
+        el.classList.toggle('on', list.includes(step));
+      });
+      const s = CW_STEPS[step - 1];
+      cwNo.textContent = s.no;
+      cwTx.textContent = s.tx;
+      cwDetail.innerHTML = `<h2>${s.title}</h2><ul>${s.items.map((x)=>`<li>${x}</li>`).join('')}</ul>`;
+    }
+    [...cwDots.children].forEach((d, i) => d.classList.toggle('on', i + 1 === step));
+  }
+  function stopCw() { if (cwTimer) { clearInterval(cwTimer); cwTimer = null; } cwPlayTxt.textContent = '단계 재생'; }
+  document.getElementById('cw-play').addEventListener('click', () => {
+    if (cwTimer) { stopCw(); return; }
+    if (cwCur === 0 || cwCur >= CW_STEPS.length) renderCw(1);
+    cwPlayTxt.textContent = '일시정지';
+    cwTimer = setInterval(() => { if (cwCur >= CW_STEPS.length) { stopCw(); return; } renderCw(cwCur + 1); }, 2300);
+  });
+  document.getElementById('cw-prev').addEventListener('click', () => { stopCw(); renderCw(cwCur <= 1 ? CW_STEPS.length : cwCur - 1); });
+  document.getElementById('cw-next').addEventListener('click', () => { stopCw(); renderCw(cwCur >= CW_STEPS.length ? 1 : cwCur + 1); });
+  document.getElementById('cw-reset').addEventListener('click', () => { stopCw(); renderCw(0); });
+  cwSvg.querySelectorAll('.wf-node[data-step]').forEach((n) => {
+    n.addEventListener('click', () => { stopCw(); renderCw(Number(n.dataset.step)); });
+  });
+  renderCw(1);
+
+  stopAllTimers = () => {
+    stopWf();
+    stopCw();
+    if (sim.splashTimer) { clearTimeout(sim.splashTimer); sim.splashTimer = null; }
+  };
+})();
+</script>
+</body>
+</html>
