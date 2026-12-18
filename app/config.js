@@ -49,6 +49,13 @@ export const DEFAULT_ALERT_STRENGTH = 2;
 // 냄새 목록: the risk level the user gives each smell name (this phone only, localStorage).
 export const SMELL_LEVELS_KEY = 'synapse.smellLevels';
 
+// 냄새 알림 (추정, match.js): a real event "looks like" a labelled smell when the smaller of the two
+// peak drops is at least this fraction of the larger (0.6 → 90% matches 54–150%). Not a measured
+// identification: only the drop size is compared, so it is always shown with «추정».
+export const MATCH_MIN_RATIO = 0.6;
+// The popup waits until the live drop falls to this fraction of its peak (past the peak), or the event closes.
+export const MATCH_PAST_PEAK = 0.9;
+
 // Detail page "대처 방법". Stage 1 does not know the gas, so the advice depends only on the level.
 export const GUIDE = {
   2: [

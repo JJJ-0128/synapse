@@ -26,10 +26,11 @@ export function createStore() {
     ev(120, 2, 0, { demo: true, demoScene: 1, trace: undefined }),
     ev(150, 3, 31.0, { replay: true, label: '손소독제', place: { addr: '경기도 시흥시 (예시 주소)', approx: true } }),
   ];
-  const labels = ['커피', '손소독제', '', '사과', ''];
+  // Labels follow the drop size so the «냄새 알림 (추정)» comparison has something to find.
+  const labelOf = (peak) => (peak >= 20 ? '손소독제' : peak >= 15 ? '사과' : '커피');
   for (let i = 0; i < 30; i++) {
     const peak = 10 + ((i * 7) % 20);
-    list.push(ev(200 + i * 173, peak >= 20 ? 3 : 2, peak, { label: labels[i % 5] || undefined }));
+    list.push(ev(200 + i * 173, peak >= 20 ? 3 : 2, peak, { label: i % 5 === 2 || i % 5 === 4 ? undefined : labelOf(peak) }));
   }
 
   return {
@@ -37,6 +38,12 @@ export function createStore() {
     save: async (e) => {
       const i = list.findIndex((x) => x.seq === e.seq);
       if (i >= 0) list[i] = { ...e };
+    },
+    // ?sim= : a real detection that opens now (open: true), for the 냄새 알림 preview
+    addReal: (peak) => {
+      const e = ev(0, peak >= 20 ? 3 : 2, peak, { open: true, trace: undefined, place: undefined });
+      list.unshift(e);
+      return { ...e };
     },
     addDemo: (scene) => {
       const e = ev(0, 2, 0, { demo: true, demoScene: scene, trace: undefined });

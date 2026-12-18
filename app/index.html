@@ -144,6 +144,17 @@
     </div>
   </div>
 
+  <!-- 냄새 알림 (추정): a real detection whose drop looks like a labelled smell (match.js) -->
+  <div id="match" class="sheet-scrim" hidden>
+    <div class="match-card" role="alertdialog" aria-modal="true" aria-labelledby="match-title" aria-describedby="match-sub">
+      <div id="match-body" class="match-body" aria-live="polite"></div>
+      <div class="match-actions">
+        <button type="button" id="match-detail" class="btn-big btn-line">상세 보기</button>
+        <button type="button" id="match-ok" class="btn-big">확인</button>
+      </div>
+    </div>
+  </div>
+
   <!-- small popup: demo scenes -->
   <div id="sheet" class="sheet-scrim" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">

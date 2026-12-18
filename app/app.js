@@ -2,6 +2,8 @@ import { STATE_LABEL, SENSOR_TEXT, DEMO_SCENES, GUIDE, SENSITIVITY_PCT, SMELL_LE
 import * as ble from './ble.js';
 import * as db from './db.js';
 import { icon } from './icons.js';
+import { matchFor } from './match.js';
+import { MATCH_PAST_PEAK } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -238,6 +240,13 @@ function labelForm(ev) {
     <p id="label-msg" class="muted small" aria-live="polite"></p></div>`;
 }
 
+// 냄새 알림 (추정): the labelled smell whose drop size is close to this event's (match.js)
+function similarLine(ev) {
+  if (ev.demo || ev.label) return '';
+  const m = matchFor(ev, events);
+  return m ? kv('비슷한 냄새', `<span class="match-line">«${esc(m.label)}» 와 비슷함 <span class="tag-est">추정</span></span>`) : '';
+}
+
 let detailEv = null;
 async function renderDetail() {
   const ev = byKey(params.get('ev'));
@@ -250,6 +259,7 @@ async function renderDetail() {
     <div class="detail-head"><span class="log-bar"></span>${logLines(ev)}</div>
     ${kv('냄새 종류', smellKind(ev))}
     ${kv('위험도', badges(ev))}
+    ${similarLine(ev)}
     ${ev.demo ? '' : kv('하락률', `최대 ${ev.peakDropPct.toFixed(1)}%${ev.baselineOhm ? ` <span class="muted">· 기준선 ${fmtOhm(ev.baselineOhm)}</span>` : ''}`)}
     ${kv('시각', esc(fmtTime(ev, kstFull)))}
     <div class="block"><span class="pill">변화 그래프</span>
@@ -513,7 +523,8 @@ $('sheet-close').addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) closeSheet(); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (!$('sheet').hidden) closeSheet();
+  if (!$('match').hidden) closeMatch();
+  else if (!$('sheet').hidden) closeSheet();
   else if (!$('find').hidden) stopFind();
 });
 $('btn-demo').addEventListener('click', () => {
@@ -563,7 +574,74 @@ $('btn-rename').addEventListener('click', () => {
 function onLive(l) {
   live = l;
   renderHome();
+  // While a real event is open, the largest live drop is the event's peak so far (the watch only
+  // sends EVENT at open, escalation and close), so the estimate can firm up as the drop grows.
+  if (matchEv?.open && (l.state === 2 || l.state === 3)) {
+    matchLast = l.dropPct;
+    matchPeak = Math.max(matchPeak, l.dropPct);
+    updateMatch();
+  }
 }
+
+// --- 냄새 알림 (추정) popup ---
+let matchEv = null;       // the real event the popup is about
+let matchPeak = 0;        // its largest drop so far (%)
+let matchLast = 0;        // latest live drop while it is open (%)
+let matchDismissed = false;
+function trackMatch(ev, fresh) {
+  if (fresh || !matchEv || keyOf(matchEv) !== keyOf(ev)) { matchPeak = 0; matchLast = 0; matchDismissed = false; }
+  matchEv = ev;
+  matchPeak = ev.open ? Math.max(matchPeak, ev.peakDropPct) : ev.peakDropPct; // close = confirmed peak
+  if (ev.open && !matchLast) matchLast = ev.peakDropPct; // no live sample yet: still at the opening drop
+  updateMatch();
+}
+function updateMatch() {
+  if (!matchEv) return;
+  const m = matchFor(matchEv, events, matchPeak);
+  if ($('match').hidden) {
+    // Compare only once the drop has passed its peak (or the event closed): while it is still
+    // growing, an early small drop would look like a milder smell (e.g. ethanol at 15 % ≈ coffee).
+    const pastPeak = !matchEv.open || matchLast <= matchPeak * MATCH_PAST_PEAK;
+    if (!m || matchDismissed || !pastPeak) return;
+    $('match').hidden = false;
+  }
+  renderMatch(m);
+}
+function renderMatch(m) {
+  const ev = matchEv;
+  const lv = ev.level;
+  const cur = matchPeak;
+  const scale = Math.max(10, cur, m?.peakPct ?? 0);
+  const bar = (v) => `<span class="cmp-bar"><i style="width:${Math.min(100, (v / scale) * 100).toFixed(1)}%"></i></span>`;
+  $('match-body').innerHTML = m ? `
+    <span class="badges"><span class="lv lv-${lv}">${esc(STATE_LABEL[lv])}</span><span class="tag-est">추정</span></span>
+    <span class="match-icon lv-bg-${lv}">${icon('sparkles')}</span>
+    <h2 id="match-title" class="match-title"><b>${esc(m.label)}</b> 냄새일 수 있어요</h2>
+    <p id="match-sub" class="match-sub">저장한 «${esc(m.label)}» 기록과 가스 저항이 비슷하게 떨어졌어요.</p>
+    <div class="cmp">
+      <div class="cmp-row"><span>이번 감지 최대 하락률</span><b>${fmtPct(cur)}%</b>${bar(cur)}</div>
+      <div class="cmp-row ref"><span>«${esc(m.label)}» 기록 평균 (${m.n}건)</span><b>${fmtPct(m.peakPct)}%</b>${bar(m.peakPct)}</div>
+    </div>
+    ${ev.open ? '<p class="match-live">측정 중이라 결과가 바뀔 수 있어요</p>' : ''}
+    <p class="match-note">워치는 냄새 종류를 직접 알지 못합니다. 하락 폭만 비교한 추정이니 주변을 꼭 확인하세요.</p>`
+    : `
+    <span class="badges"><span class="lv lv-${lv}">${esc(STATE_LABEL[lv])}</span></span>
+    <span class="match-icon lv-bg-${lv}">${icon(lv === 3 ? 'triangle-alert' : 'wind')}</span>
+    <h2 id="match-title" class="match-title">새로운 냄새</h2>
+    <p id="match-sub" class="match-sub">하락률이 ${fmtPct(cur)}% 까지 커져 저장한 냄새와 비슷하지 않아요.</p>
+    <p class="match-note">상세 정보에서 라벨을 붙이면 다음에 비교할 수 있어요.</p>`;
+}
+function closeMatch() {
+  $('match').hidden = true;
+  matchDismissed = true;
+}
+$('match-ok').addEventListener('click', closeMatch);
+$('match-detail').addEventListener('click', () => {
+  const ev = matchEv;
+  closeMatch();
+  if (ev) openPage('detail', { ev: keyOf(ev) });
+});
+$('match').addEventListener('click', (e) => { if (e.target === $('match')) closeMatch(); });
 function rememberStrength(n) {
   if (n >= 1 && n <= 4) localStorage.setItem(ALERT_STRENGTH_KEY, String(n));
 }
@@ -578,6 +656,9 @@ async function onEvent(ev, isNew) {
   if (fresh && navigator.vibrate && !navigator.vibrate(vibratePattern())) note('Chrome 이 진동을 막았습니다 — 알림 설정의 «진동 시험» 으로 확인하세요');
   await reload();
   if (fresh) openPage('recent');
+  // ble.js passes the raw packet (no storeId); the stored copy is the newest with this seq + start time.
+  const stored = events.find((e) => e.seq === ev.seq && e.startUtc === ev.startUtc);
+  if (stored && !stored.demo && !ev.replay) trackMatch(stored, fresh);
 }
 function setConnected(on) {
   if (!on) { finding = false; live = null; $('find').hidden = true; }
@@ -666,3 +747,21 @@ renderDevice();
 await reload();
 route();
 setInterval(renderHome, 60_000); // keep "N분 전" fresh
+
+// ?mock=1&sim=30 : simulate a real detection whose drop climbs to 30 % and then closes, to preview
+// the 냄새 알림 (추정) popup without a watch. Mock data only, nothing written to IndexedDB.
+if (MOCK && params.has('sim')) {
+  const target = Number(params.get('sim')) || 30;
+  setTimeout(async () => {
+    const e = store.addReal(Math.round(target / 8 * 10) / 10); // opens at the first rising sample
+    await onEvent(e, true);
+    const drops = [1, 2, 3, 4, 5, 6, 7, 8, 7.6, 7].map((i) => Math.round(target * i / 8 * 10) / 10); // rise, then recover
+    for (const d of drops) {
+      await new Promise((r) => setTimeout(r, 500));
+      onLive({ ...store.live, state: target >= 20 ? 3 : 2, dropPct: d });
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+    await store.save({ ...e, open: false, peakDropPct: target, level: target >= 20 ? 3 : 2, durationS: 95 });
+    await onEvent({ ...e, open: false, peakDropPct: target }, false);
+  }, 800);
+}

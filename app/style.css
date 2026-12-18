@@ -281,6 +281,35 @@ fieldset:disabled label { cursor: default; opacity: 0.5; }
 .smell-icon { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; }
 .smell-icon svg { width: 22px; height: 22px; }
 
+/* 냄새 알림 (추정) popup */
+.match-card {
+  width: min(322px, 92vw); max-height: 86vh; display: flex; flex-direction: column; overflow: auto;
+  background: var(--surface); border-radius: var(--r-xl); box-shadow: var(--overlay); padding: 28px 22px 22px;
+}
+.match-body { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.match-icon {
+  width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; margin: var(--s-md) 0;
+  background: var(--accent-soft); color: var(--text);
+}
+.match-icon svg { width: 56px; height: 56px; stroke-width: 1.75; }
+.match-icon.lv-bg-2 { background: var(--caution); color: var(--on-caution); }
+.match-icon.lv-bg-3 { background: var(--danger); color: var(--on-danger); }
+.match-title { margin: 0; font: 700 1.25rem/1.35 var(--font); }
+.match-title b { color: var(--text); box-shadow: inset 0 -0.4em 0 var(--accent-half); }
+.match-sub { margin: var(--s-sm) 0 var(--s-md); font: 400 0.8125rem/1.5 var(--font); color: var(--muted); }
+.tag-est { display: inline-block; padding: 1px 8px; border-radius: var(--r-pill); font: 600 0.75rem/1.4 var(--font); background: var(--surface); color: var(--text); border: 1px solid var(--text); }
+.cmp { width: 100%; display: grid; gap: var(--s-sm); margin: 0 0 var(--s-md); text-align: left; }
+.cmp-row { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s-sm); font: 500 0.8125rem/1.3 var(--font); }
+.cmp-bar { grid-column: 1 / -1; height: 10px; border-radius: var(--r-pill); background: var(--chart); overflow: hidden; }
+.cmp-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s; }
+.cmp-row.ref .cmp-bar i { background: var(--text); }
+.match-live { font: 600 0.75rem/1.4 var(--font); margin: 0 0 var(--s-sm); }
+.match-note { font: 400 0.6875rem/1.5 var(--font); color: var(--muted); margin: 0; }
+.match-actions { display: flex; gap: var(--s-sm); margin-top: var(--s-lg); }
+.match-actions .btn-big { height: 56px; font-size: 1rem; }
+.btn-line { background: var(--surface); border: 2px solid var(--accent); }
+.match-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-xs); }
+
 @media print {
   .page-actions { position: static; }
   .sheet-scrim { display: none; }
