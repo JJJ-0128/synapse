@@ -5,7 +5,7 @@
 const CACHE = 'synapse-v1';
 const SHELL = [
   './', 'index.html', 'style.css', 'app.js', 'ble.js', 'config.js', 'db.js', 'icons.js', 'match.js', 'mock.js',
-  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'assets/home-bg.png',
+  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'assets/home-bg.png', 'assets/alert.mp3',
   'fonts/Paperlogy-4Regular.woff2', 'fonts/Paperlogy-5Medium.woff2', 'fonts/Paperlogy-6SemiBold.woff2',
   'fonts/Paperlogy-7Bold.woff2', 'fonts/Paperlogy-9Black.woff2',
 ];

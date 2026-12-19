@@ -461,7 +461,7 @@ function tryVibrate(n) {
 const pickedStrength = () => Number(document.querySelector('input[name="strength"]:checked')?.value)
   || Number(localStorage.getItem(ALERT_STRENGTH_KEY)) || DEFAULT_ALERT_STRENGTH;
 $('strength-opts').addEventListener('change', () => { $('vib-msg').textContent = tryVibrate(pickedStrength()); });
-$('vib-test').addEventListener('click', () => { $('vib-msg').textContent = tryVibrate(pickedStrength()); });
+$('vib-test').addEventListener('click', () => { $('vib-msg').textContent = tryVibrate(pickedStrength()); playAlert(); });
 $('sens-help').textContent = '알림 민감도입니다. 오른쪽(100%)으로 갈수록 작은 변화에도 알립니다. 단계별 값은 임시값이며, 측정을 마치면 확정합니다.';
 $('sens-help-btn').addEventListener('click', () => {
   const show = $('sens-help').hidden;
@@ -650,11 +650,20 @@ function vibratePattern() {
   const n = Number(localStorage.getItem(ALERT_STRENGTH_KEY)) || DEFAULT_ALERT_STRENGTH;
   return VIBRATE_PATTERNS[Math.min(4, Math.max(1, n)) - 1];
 }
+// Alert sound on the phone (the watch has no speaker fitted, CLAUDE.md decision 4). Chrome lets it play
+// once the user has tapped the page (e.g. the connect button); a refusal is reported, not thrown.
+const alertSound = new Audio('assets/alert.mp3');
+alertSound.preload = 'auto';
+function playAlert() {
+  alertSound.currentTime = 0;
+  return alertSound.play().then(() => true, () => false);
+}
 async function onEvent(ev, isNew) {
   // Vibrate once, when a live (not replayed) event first arrives, with the 알림 강도 pattern.
   // Location: step 5 (Kakao).
   const fresh = isNew && !ev.replay;
   if (fresh && navigator.vibrate && !navigator.vibrate(vibratePattern())) note('Chrome 이 진동을 막았습니다 — 알림 설정의 «진동 시험» 으로 확인하세요');
+  if (fresh) playAlert().then((ok) => { if (!ok) note('Chrome 이 알림음을 막았습니다 — 화면을 한 번 누른 뒤 «진동 시험» 으로 확인하세요'); });
   await reload();
   if (fresh) openPage('recent');
   // ble.js passes the raw packet (no storeId); the stored copy is the newest with this seq + start time.
